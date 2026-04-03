@@ -1,0 +1,1 @@
+export const PRIMARY_GRADIENT = ["#1a1a4e", "#2d2d7e", "#1e3a8a"];

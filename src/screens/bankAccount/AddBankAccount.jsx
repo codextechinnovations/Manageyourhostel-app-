@@ -1,0 +1,270 @@
+// src/screens/AddBankAccount.js
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Image,
+  Alert,
+  ActivityIndicator,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import * as ImagePicker from "expo-image-picker";
+
+import AppLayout from "../../layout/AppLayout";
+import { PRIMARY_GRADIENT } from "../../helper/color";
+import API from "../../services/api";
+import { getPgId } from "../../helper/pgHelper";
+
+const AddBankAccount = ({ navigation }) => {
+  const [loading, setLoading] = useState(false);
+  
+  const [pgName, setPgName] = useState("");
+  const [ifscCode, setIfscCode] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [branch, setBranch] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [upiId, setUpiId] = useState("");
+  const [qrCodeUri, setQrCodeUri] = useState("");
+
+  React.useEffect(() => {
+    const requestPermissions = async () => {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        alert("Sorry, we need camera roll permissions to upload QR code.");
+      }
+    };
+    requestPermissions();
+  }, []);
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: false,
+      quality: 0.8,
+    });
+
+    if (!result.canceled) {
+      const uri = result.assets[0].uri;
+      setQrCodeUri(uri);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!pgName || !accountNumber) {
+      alert("Please enter PG name and account number.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const pgId = await getPgId();
+
+      const bankData = {
+        pgId,
+        pgName: pgName.trim(),
+        ifscCode: ifscCode.trim() || null,
+        bankName: bankName.trim() || null,
+        bankBranch: branch.trim() || null,
+        accountNumber: accountNumber.trim(),
+        upiId: upiId.trim() || null,
+        qrCode: qrCodeUri || null,
+      };
+
+      await API.post("/bank-accounts", bankData);
+      
+      navigation.goBack();
+    } catch (error) {
+      console.error("Failed to save bank account:", error);
+      alert("Failed to save bank account. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <AppLayout
+        title="Add Bank Account"
+        navigation={navigation}
+        showBack={true}
+        hideBottom={true}
+      >
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <ActivityIndicator size="large" color="#1a1a4e" />
+          <Text style={{ marginTop: 10 }}>Saving...</Text>
+        </View>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout
+      title="Add Bank Account"
+      navigation={navigation}
+      showBack={true}
+      hideBottom={true}
+    >
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Bank Account Details</Text>
+
+        <View style={styles.form}>
+          <Text style={styles.label}>PG / Owner Name</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter PG / Owner Name"
+            value={pgName}
+            onChangeText={setPgName}
+          />
+        </View>
+
+        <View style={styles.form}>
+          <Text style={styles.label}>Bank Name</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter Bank Name"
+            value={bankName}
+            onChangeText={setBankName}
+          />
+        </View>
+
+        <View style={styles.form}>
+          <Text style={styles.label}>Branch</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter Branch"
+            value={branch}
+            onChangeText={setBranch}
+          />
+        </View>
+
+        <View style={styles.form}>
+          <Text style={styles.label}>IFSC Code</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. SBIN0002499"
+            value={ifscCode}
+            onChangeText={setIfscCode}
+            autoCapitalize="characters"
+          />
+        </View>
+
+        <View style={styles.form}>
+          <Text style={styles.label}>Account Number</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter Account Number"
+            value={accountNumber}
+            onChangeText={setAccountNumber}
+            keyboardType="number-pad"
+          />
+        </View>
+
+        <View style={styles.form}>
+          <Text style={styles.label}>UPI ID (Optional)</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="example@upi"
+            value={upiId}
+            onChangeText={setUpiId}
+            autoCapitalize="none"
+          />
+        </View>
+
+        <View style={styles.form}>
+          <Text style={styles.label}>QR Code Image (Optional)</Text>
+          <TouchableOpacity onPress={pickImage} style={styles.qrPicker}>
+            {!qrCodeUri ? (
+              <Text style={styles.qrText}>Upload QR Code</Text>
+            ) : (
+              <Image source={{ uri: qrCodeUri }} style={styles.qrPreview} />
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity onPress={handleSave}>
+          <LinearGradient
+            colors={PRIMARY_GRADIENT}
+            style={styles.gradientButton}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <Text style={styles.gradientButtonText}>Save Bank Account</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </ScrollView>
+    </AppLayout>
+  );
+};
+
+const styles = StyleSheet.create({
+  scroll: {
+    flex: 1,
+    backgroundColor: "#f8f9fa",
+  },
+  content: {
+    flexGrow: 1,
+    padding: 16,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: "600",
+    color: "#111",
+    marginBottom: 16,
+  },
+  form: {
+    marginBottom: 16,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#333",
+    marginBottom: 6,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 15,
+    backgroundColor: "#fff",
+  },
+
+  qrPicker: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderStyle: "dashed",
+    borderRadius: 10,
+    paddingVertical: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#f9f9f9",
+  },
+  qrText: {
+    fontSize: 15,
+    color: "#666",
+  },
+  qrPreview: {
+    width: 120,
+    height: 120,
+    borderRadius: 10,
+  },
+
+  gradientButton: {
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: "center",
+    marginTop: 16,
+  },
+  gradientButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#fff",
+  },
+});
+
+export default AddBankAccount;
