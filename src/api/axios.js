@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: " https://impulsive-bert-beardlike.ngrok-free.dev/api",
+  baseURL: " https://api.manageyourpg.com/api",
   timeout: 10000,
   headers: {
     "Content-Type": "application/json",

@@ -1,0 +1,1 @@
+export const EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY='pk_test_ZW5nYWdpbmctcGlnZW9uLTQzLmNsZXJrLmFjY291bnRzLmRldiQ'

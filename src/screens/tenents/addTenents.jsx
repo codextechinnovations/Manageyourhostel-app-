@@ -12,8 +12,10 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
 import AppLayout from "../../layout/AppLayout";
+import { PRIMARY_GRADIENT } from "../../helper/color";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Toast from "react-native-toast-message";
@@ -22,12 +24,18 @@ import { getPgId } from "../../helper/pgHelper";
 export default function AddTenantScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState("Tenants");
 
+  const [stayType, setStayType] = useState("monthly");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [rent, setRent] = useState("");
   const [deposit, setDeposit] = useState("");
   const [moveInDate, setMoveInDate] = useState("");
+  const [checkinDate, setCheckinDate] = useState("");
+  const [checkoutDate, setCheckoutDate] = useState("");
+  const [checkinTime, setCheckinTime] = useState("");
+  const [checkoutTime, setCheckoutTime] = useState("");
+  const [stayMonths, setStayMonths] = useState("1");
   const [idProof, setIdProof] = useState(null);
 
   const [rooms, setRooms] = useState([]);
@@ -204,9 +212,13 @@ export default function AddTenantScreen({ navigation }) {
 
     if (!rent) newErrors.rent = "Rent required";
 
-    if (!deposit) newErrors.deposit = "Deposit required";
-
-    if (!moveInDate) newErrors.moveInDate = "Select date";
+    if (stayType === "monthly") {
+      if (!deposit) newErrors.deposit = "Deposit required";
+      if (!moveInDate) newErrors.moveInDate = "Select move-in date";
+    } else {
+      if (!checkinDate) newErrors.checkinDate = "Select check-in date";
+      if (!checkoutDate) newErrors.checkoutDate = "Select check-out date";
+    }
 
     setErrors(newErrors);
 
@@ -251,7 +263,13 @@ export default function AddTenantScreen({ navigation }) {
         bedNumber: 1,
         monthlyRent: parseFloat(rent),
         advanceAmount: parseFloat(deposit || 0),
-        joiningDate: moveInDate,
+        joiningDate: stayType === "monthly" ? moveInDate : checkinDate,
+        stayType: stayType,
+        stayMonths: stayType === "monthly" ? parseInt(stayMonths) || 1 : undefined,
+        checkinDate: stayType === "daily" ? checkinDate : undefined,
+        checkoutDate: stayType === "daily" ? checkoutDate : undefined,
+        checkinTime: stayType === "daily" ? checkinTime : undefined,
+        checkoutTime: stayType === "daily" ? checkoutTime : undefined,
       };
 
       await API.post("/tenants", tenantData);
@@ -476,7 +494,12 @@ export default function AddTenantScreen({ navigation }) {
                 style={styles.dropdownItem}
                 onPress={() => {
                   setSelectedRoom(room);
-                  setRent(String(room.rentPerBed || room.rent_per_bed));
+                  if (stayType === "daily") {
+                    const dailyRate = room.dailyRent || Math.ceil((room.rentPerBed || room.rent_per_bed || 0) / 30);
+                    setRent(String(dailyRate));
+                  } else {
+                    setRent(String(room.rentPerBed || room.rent_per_bed));
+                  }
                   setShowRooms(false);
                 }}
               >
@@ -488,17 +511,156 @@ export default function AddTenantScreen({ navigation }) {
           </View>
         )}
 
-        <TextInput
-          placeholder="Monthly Rent (₹)"
-          keyboardType="numeric"
-          style={[styles.input, errors.rent && styles.errorInput]}
-          value={rent}
-          onChangeText={setRent}
-          placeholderTextColor={'black'}
+        <Text style={styles.sectionTitle}>Stay Type</Text>
+        <View style={styles.stayTypeContainer}>
+          <TouchableOpacity
+            style={[
+              styles.stayTypeBtn,
+              stayType === "monthly" && styles.stayTypeBtnActive
+            ]}
+            onPress={() => {
+              setStayType("monthly");
+              if (selectedRoom) {
+                setRent(String(selectedRoom.rentPerBed || selectedRoom.rent_per_bed));
+              }
+            }}
+          >
+            <Ionicons 
+              name="calendar" 
+              size={18} 
+              color={stayType === "monthly" ? "#fff" : "#6B7280"} 
+            />
+            <Text style={[
+              styles.stayTypeBtnText,
+              stayType === "monthly" && styles.stayTypeBtnTextActive
+            ]}>
+              Monthly Stay
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.stayTypeBtn,
+              stayType === "daily" && styles.stayTypeBtnActiveDaily
+            ]}
+            onPress={() => {
+              setStayType("daily");
+              if (selectedRoom) {
+                const dailyRate = selectedRoom.dailyRent || Math.ceil((selectedRoom.rentPerBed || selectedRoom.rent_per_bed || 0) / 30);
+                setRent(String(dailyRate));
+              }
+            }}
+          >
+            <Ionicons 
+              name="today" 
+              size={18} 
+              color={stayType === "daily" ? "#fff" : "#6B7280"} 
+            />
+            <Text style={[
+              styles.stayTypeBtnText,
+              stayType === "daily" && styles.stayTypeBtnTextActive
+            ]}>
+              Daily Stay
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-        />
-        {errors.rent && (
-          <Text style={styles.errorText}>{errors.rent}</Text>
+        {stayType === "monthly" ? (
+          <>
+            <TextInput
+              placeholder="Monthly Rent (₹)"
+              keyboardType="numeric"
+              style={[styles.input, errors.rent && styles.errorInput]}
+              value={rent}
+              onChangeText={setRent}
+              placeholderTextColor={'black'}
+            />
+            {errors.rent && (
+              <Text style={styles.errorText}>{errors.rent}</Text>
+            )}
+            <TextInput
+              placeholder="Stay Months (1-12)"
+              keyboardType="numeric"
+              style={styles.input}
+              value={stayMonths}
+              onChangeText={setStayMonths}
+              placeholderTextColor={'black'}
+            />
+          </>
+        ) : (
+          <>
+            <TextInput
+              placeholder="Rent per Day (₹)"
+              keyboardType="numeric"
+              style={[styles.input, errors.rent && styles.errorInput]}
+              value={rent}
+              onChangeText={setRent}
+              placeholderTextColor={'black'}
+            />
+            {errors.rent && (
+              <Text style={styles.errorText}>{errors.rent}</Text>
+            )}
+            <View style={styles.dateRow}>
+              <TouchableOpacity
+                style={[styles.halfInput, errors.checkinDate && styles.errorInput]}
+                onPress={() => setShowDatePicker("checkin")}
+              >
+                <Text style={{ color: checkinDate ? "#000" : "#9CA3AF" }}>
+                  {checkinDate || "Check-in Date"}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.halfInput, errors.checkoutDate && styles.errorInput]}
+                onPress={() => setShowDatePicker("checkout")}
+              >
+                <Text style={{ color: checkoutDate ? "#000" : "#9CA3AF" }}>
+                  {checkoutDate || "Check-out Date"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {errors.checkinDate && (
+              <Text style={styles.errorText}>{errors.checkinDate}</Text>
+            )}
+            {errors.checkoutDate && (
+              <Text style={styles.errorText}>{errors.checkoutDate}</Text>
+            )}
+            <View style={styles.timeRow}>
+              <View style={styles.halfInput}>
+                <Text style={{ color: "#6B7280", marginBottom: 4 }}>Check-in Time</Text>
+                <TextInput
+                  placeholder="09:00"
+                  style={styles.timeInput}
+                  value={checkinTime}
+                  onChangeText={setCheckinTime}
+                  placeholderTextColor="#9CA3AF"
+                />
+              </View>
+              <View style={styles.halfInput}>
+                <Text style={{ color: "#6B7280", marginBottom: 4 }}>Check-out Time</Text>
+                <TextInput
+                  placeholder="10:00"
+                  style={styles.timeInput}
+                  value={checkoutTime}
+                  onChangeText={setCheckoutTime}
+                  placeholderTextColor="#9CA3AF"
+                />
+              </View>
+            </View>
+          </>
+        )}
+        {stayType === "monthly" && (
+          <>
+            <TouchableOpacity
+              style={[styles.input, errors.moveInDate && styles.errorInput]}
+              onPress={() => setShowDatePicker("movein")}
+            >
+              <Text style={{ color: moveInDate ? "#000" : "#9CA3AF" }}>
+                {moveInDate || "Select Move-in Date"}
+              </Text>
+            </TouchableOpacity>
+            {errors.moveInDate && (
+              <Text style={styles.errorText}>{errors.moveInDate}</Text>
+            )}
+          </>
         )}
         <TextInput
           placeholder="Security Deposit (₹)"
@@ -507,24 +669,14 @@ export default function AddTenantScreen({ navigation }) {
           value={deposit}
           onChangeText={setDeposit}
           placeholderTextColor={'black'}
-
         />
         {errors.deposit && (
           <Text style={styles.errorText}>{errors.deposit}</Text>
         )}
-        <TouchableOpacity
-          style={[styles.input, errors.moveInDate && styles.errorInput]}
-          onPress={() => setShowDatePicker(true)}
-        >
-          <Text style={{ color: moveInDate ? "#000" : "#9CA3AF" }}>
-            {moveInDate || "Select Move-in Date"}
-          </Text>
-        </TouchableOpacity>
-        {errors.moveInDate && (
-          <Text style={styles.errorText}>{errors.moveInDate}</Text>
-        )}
-        <TouchableOpacity style={styles.saveBtn} onPress={handleAddTenant}>
-          <Text style={styles.saveText}>Add Tenant</Text>
+        <TouchableOpacity onPress={handleAddTenant}>
+          <LinearGradient colors={PRIMARY_GRADIENT} style={styles.saveBtn}>
+            <Text style={styles.saveText}>Add Tenant</Text>
+          </LinearGradient>
         </TouchableOpacity>
 
       </ScrollView>
@@ -533,14 +685,19 @@ export default function AddTenantScreen({ navigation }) {
           value={today}
           mode="date"
           display="default"
-          minimumDate={today}
+          minimumDate={showDatePicker === "checkout" && checkinDate ? new Date(checkinDate) : today}
           onChange={(event, selectedDate) => {
             setShowDatePicker(false);
 
             if (selectedDate) {
-              const formatted =
-                selectedDate.toISOString().split("T")[0];
-              setMoveInDate(formatted);
+              const formatted = selectedDate.toISOString().split("T")[0];
+              if (showDatePicker === "checkin") {
+                setCheckinDate(formatted);
+              } else if (showDatePicker === "checkout") {
+                setCheckoutDate(formatted);
+              } else {
+                setMoveInDate(formatted);
+              }
             }
           }}
         />
@@ -615,5 +772,59 @@ const styles = StyleSheet.create({
   errorInput: {
     borderWidth: 1,
     borderColor: "red",
+  },
+  stayTypeContainer: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 16,
+  },
+  stayTypeBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: "#F3F4F6",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  stayTypeBtnActive: {
+    backgroundColor: "#1a1a4e",
+    borderColor: "#1a1a4e",
+  },
+  stayTypeBtnActiveDaily: {
+    backgroundColor: "#6366F1",
+    borderColor: "#6366F1",
+  },
+  stayTypeBtnText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#6B7280",
+  },
+  stayTypeBtnTextActive: {
+    color: "#fff",
+  },
+  dateRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 14,
+  },
+  timeRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 14,
+  },
+  halfInput: {
+    flex: 1,
+    backgroundColor: "#F3F4F6",
+    borderRadius: 14,
+    padding: 14,
+  },
+  timeInput: {
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    padding: 10,
   },
 });

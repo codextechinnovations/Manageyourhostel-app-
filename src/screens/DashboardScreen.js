@@ -18,6 +18,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { registerForPushNotificationsAsync } from "../utils/notifications";
 import API from "../services/api";
 import { getPgId } from "../helper/pgHelper";
+import { useLanguage } from "../i18n/LanguageContext";
 
 
 const F = {
@@ -31,6 +32,7 @@ const F = {
 const HERO_GRADIENT = ["#1a1a4e", "#2d2d7e", "#1e3a8a"];
 
 export default function DashboardScreen({ navigation }) {
+  const { t } = useLanguage();
   const [activeTenants,  setActiveTenants]  = useState(0);
   const [vacantRooms,    setVacantRooms]    = useState(0);
   const [totalExpenses,  setTotalExpenses]  = useState(0);
@@ -190,13 +192,13 @@ const fmt = (n) => {
         </Modal>
 
         {/* ══════════ OCCUPANCY ══════════ */}
-        <SecLabel text="Occupancy" />
+        <SecLabel text={t("occupancy")} />
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={[styles.cardIcon, { backgroundColor: "#EFF6FF" }]}>
               <Ionicons name="bed-outline" size={18} color="#1a1a4e" />
             </View>
-            <Text style={[styles.cardTitle, F.semibold]}>Bed Occupancy</Text>
+            <Text style={[styles.cardTitle, F.semibold]}>{t("occupancy")}</Text>
             <Pill text={`${occupancy}%`} bg="#EFF6FF" color="#1D4ED8" />
           </View>
 
@@ -209,25 +211,25 @@ const fmt = (n) => {
           </View>
 
           <View style={styles.progFooter}>
-            <Text style={[styles.dimText, F.medium]}>{activeTenants} occupied</Text>
-            <Text style={[styles.dimText, F.medium]}>{vacantRooms} vacant rooms</Text>
+            <Text style={[styles.dimText, F.medium]}>{activeTenants} {t("occupied")}</Text>
+            <Text style={[styles.dimText, F.medium]}>{vacantRooms} {t("vacantRooms")}</Text>
           </View>
         </View>
 
         {/* ══════════ RENT COLLECTION ══════════ */}
-        <SecLabel text="Rent Collection" />
+        <SecLabel text={t("payments")} />
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={[styles.cardIcon, { backgroundColor: "#F0FDF4" }]}>
               <Ionicons name="cash-outline" size={18} color="#10B981" />
             </View>
-            <Text style={[styles.cardTitle, F.semibold]}>This Month</Text>
-            <Pill text={`${collectedPct}% collected`} bg="#F0FDF4" color="#15803D" />
+            <Text style={[styles.cardTitle, F.semibold]}>{t("collected")}</Text>
+            <Pill text={`${collectedPct}% ${t("collected")}`} bg="#F0FDF4" color="#15803D" />
           </View>
 
-          <RentRow label="Expected"  value={expectedRent.toLocaleString()} color="#374151" />
-          <RentRow label="Collected" value={totalPayments.toLocaleString()} color="#10B981" />
-          <RentRow label="Pending"   value={pending.toLocaleString()} color={pending > 0 ? "#EF4444" : "#10B981"} isLast />
+          <RentRow label={t("expectedRent")}  value={expectedRent.toLocaleString()} color="#374151" />
+          <RentRow label={t("collected")} value={totalPayments.toLocaleString()} color="#10B981" />
+          <RentRow label={t("pending")}   value={pending.toLocaleString()} color={pending > 0 ? "#EF4444" : "#10B981"} isLast />
 
           <View style={[styles.progBg, { marginTop: 14 }]}>
             <LinearGradient
@@ -241,17 +243,17 @@ const fmt = (n) => {
         {/* ══════════ QUICK ACTIONS ══════════ */}
         <SecLabel text="Quick Actions" />
         <View style={styles.qaGrid}>
-          <QACard icon="person-add-outline" label="Add Tenant"   color="#1a1a4e" bg="#EFF6FF" onPress={() => navigation.navigate("AddTenent")} />
-          <QACard icon="card-outline"       label="Collect Rent" color="#10B981" bg="#F0FDF4" onPress={() => navigation.navigate("AddPayment")} />
-          <QACard icon="receipt-outline"    label="Add Expense"  color="#EF4444" bg="#FFF5F5" onPress={() => navigation.navigate("AddExpenses")} />
-          <QACard icon="bar-chart-outline"  label="Reports"      color="#8B5CF6" bg="#F5F3FF" onPress={() => navigation.navigate("Reports")} />
+          <QACard icon="person-add-outline" label={t("addTenant")}   color="#1a1a4e" bg="#EFF6FF" onPress={() => navigation.navigate("AddTenent")} />
+          <QACard icon="card-outline"       label={t("addPayment")} color="#10B981" bg="#F0FDF4" onPress={() => navigation.navigate("AddPayment")} />
+          <QACard icon="receipt-outline"    label={t("addExpense")}  color="#EF4444" bg="#FFF5F5" onPress={() => navigation.navigate("AddExpenses")} />
+          <QACard icon="bar-chart-outline"  label={t("reports")}      color="#8B5CF6" bg="#F5F3FF" onPress={() => navigation.navigate("Reports")} />
         </View>
 
         {/* ══════════ OVERVIEW ══════════ */}
         <SecLabel text="Overview" />
         <View style={styles.ovRow}>
-          <OvCard icon="people-outline"   label="Active Tenants" value={activeTenants} color="#1a1a4e" bg="#EFF6FF" />
-          <OvCard icon="business-outline" label="Vacant Rooms"   value={vacantRooms}   color="#F59E0B" bg="#FFFBEB" />
+          <OvCard icon="people-outline"   label={t("activeTenants")} value={activeTenants} color="#1a1a4e" bg="#EFF6FF" />
+          <OvCard icon="business-outline" label={t("vacantRooms")}   value={vacantRooms}   color="#F59E0B" bg="#FFFBEB" />
         </View>
 
       </ScrollView>

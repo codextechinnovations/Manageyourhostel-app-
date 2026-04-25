@@ -8,7 +8,9 @@ import {
     TextInput,
     ActivityIndicator,
     Modal,
-    Alert
+    Alert,
+    KeyboardAvoidingView,
+    Platform
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
@@ -34,6 +36,18 @@ export default function ProfileScreen({ navigation }) {
     const [editAltPhone, setEditAltPhone] = useState("");
     const [editAddress, setEditAddress] = useState("");
     const [saving, setSaving] = useState(false);
+
+    const [pgEditModalVisible, setPgEditModalVisible] = useState(false);
+    const [editPgName, setEditPgName] = useState("");
+    const [editPgAddress, setEditPgAddress] = useState("");
+    const [editRentalType, setEditRentalType] = useState("long_term");
+    const [editLongSingle, setEditLongSingle] = useState("");
+    const [editLongDouble, setEditLongDouble] = useState("");
+    const [editLongTriple, setEditLongTriple] = useState("");
+    const [editShortSingle, setEditShortSingle] = useState("");
+    const [editShortDouble, setEditShortDouble] = useState("");
+    const [editShortTriple, setEditShortTriple] = useState("");
+    const [savingPg, setSavingPg] = useState(false);
 
 
     useFocusEffect(
@@ -86,6 +100,61 @@ export default function ProfileScreen({ navigation }) {
         setEditAltPhone(owner?.altPhone || "");
         setEditAddress(owner?.address || "");
         setEditModalVisible(true);
+    };
+
+    const openPgEditModal = () => {
+        if (!selectedPG) return;
+        setEditPgName(selectedPG.name || "");
+        setEditPgAddress(selectedPG.address || "");
+        setEditRentalType(selectedPG.rentalType || "long_term");
+        setEditLongSingle(String(selectedPG.longTermRent?.single || ""));
+        setEditLongDouble(String(selectedPG.longTermRent?.double || ""));
+        setEditLongTriple(String(selectedPG.longTermRent?.triple || ""));
+        setEditShortSingle(String(selectedPG.shortTermRent?.single || ""));
+        setEditShortDouble(String(selectedPG.shortTermRent?.double || ""));
+        setEditShortTriple(String(selectedPG.shortTermRent?.triple || ""));
+        setPgEditModalVisible(true);
+    };
+
+    const savePgDetails = async () => {
+        if (!selectedPG) return;
+
+        try {
+            setSavingPg(true);
+            const longTermRent = {
+                single: parseFloat(editLongSingle) || 0,
+                double: parseFloat(editLongDouble) || 0,
+                triple: parseFloat(editLongTriple) || 0
+            };
+            const shortTermRent = {
+                single: parseFloat(editShortSingle) || 0,
+                double: parseFloat(editShortDouble) || 0,
+                triple: parseFloat(editShortTriple) || 0
+            };
+
+            const res = await API.put(`/pg/${selectedPG._id}`, {
+                name: editPgName.trim(),
+                address: editPgAddress.trim(),
+                rentalType: editRentalType,
+                longTermRent,
+                shortTermRent
+            });
+
+            if (res.data?.success) {
+                const updatedPG = { ...selectedPG, ...res.data.data };
+                const updatedPGs = pg.map(p => p._id === selectedPG._id ? { ...p, ...updatedPG } : p);
+                setPg(updatedPGs);
+                setSelectedPG(updatedPG);
+                await AsyncStorage.setItem("pgs", JSON.stringify(updatedPGs));
+                setPgEditModalVisible(false);
+                Alert.alert("Success", "PG details updated successfully");
+            }
+        } catch (err) {
+            console.log("Save PG error:", err);
+            Alert.alert("Error", "Failed to update PG details");
+        } finally {
+            setSavingPg(false);
+        }
     };
 
     const saveProfile = async () => {
@@ -197,6 +266,9 @@ export default function ProfileScreen({ navigation }) {
 
                         <View style={styles.cardHeader}>
                             <Text style={styles.cardTitle}>PG Details</Text>
+                            <TouchableOpacity onPress={openPgEditModal}>
+                                <Ionicons name="create-outline" size={20} color="#1a1a4e" />
+                            </TouchableOpacity>
                         </View>
 
                         <Text style={styles.label}>PG Name</Text>
@@ -207,6 +279,35 @@ export default function ProfileScreen({ navigation }) {
 
                         <Text style={styles.label}>Total Rooms</Text>
                         <Text style={styles.value}>{selectedPG.totalRooms || "N/A"}</Text>
+
+                        <Text style={styles.label}>Rental Type</Text>
+                        <Text style={styles.value}>
+                            {selectedPG.rentalType === 'long_term' ? 'Long Term Only' : 
+                             selectedPG.rentalType === 'short_term' ? 'Short Term Only' : 
+                             selectedPG.rentalType === 'both' ? 'Long & Short Term' : 'Long Term'}
+                        </Text>
+
+                        {selectedPG.longTermRent && (
+                            <>
+                                <Text style={styles.label}>Monthly Rent (Long Term)</Text>
+                                <View style={styles.pricingRow}>
+                                    <Text style={styles.pricingItem}>Single: ₹{selectedPG.longTermRent.single || 0}</Text>
+                                    <Text style={styles.pricingItem}>Double: ₹{selectedPG.longTermRent.double || 0}</Text>
+                                    <Text style={styles.pricingItem}>Triple: ₹{selectedPG.longTermRent.triple || 0}</Text>
+                                </View>
+                            </>
+                        )}
+
+                        {selectedPG.shortTermRent && (selectedPG.shortTermRent.single > 0 || selectedPG.shortTermRent.double > 0 || selectedPG.shortTermRent.triple > 0) && (
+                            <>
+                                <Text style={styles.label}>Daily Rent (Short Term)</Text>
+                                <View style={styles.pricingRow}>
+                                    <Text style={styles.pricingItem}>Single: ₹{selectedPG.shortTermRent.single || 0}</Text>
+                                    <Text style={styles.pricingItem}>Double: ₹{selectedPG.shortTermRent.double || 0}</Text>
+                                    <Text style={styles.pricingItem}>Triple: ₹{selectedPG.shortTermRent.triple || 0}</Text>
+                                </View>
+                            </>
+                        )}
 
                         <Text style={styles.label}>PG QR Code</Text>
 
@@ -293,6 +394,136 @@ export default function ProfileScreen({ navigation }) {
                         </TouchableOpacity>
                     </View>
                 </View>
+            </Modal>
+
+            {/* EDIT PG MODAL */}
+            <Modal visible={pgEditModalVisible} animationType="slide" transparent>
+                <KeyboardAvoidingView 
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    style={styles.modalContainer}
+                >
+                    <View style={styles.modalBox}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Edit PG Details</Text>
+                            <TouchableOpacity onPress={() => setPgEditModalVisible(false)}>
+                                <Ionicons name="close" size={24} color="#666" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView showsVerticalScrollIndicator={false}>
+                            <Text style={styles.inputLabel}>PG Name</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={editPgName}
+                                onChangeText={setEditPgName}
+                                placeholder="Enter PG name"
+                            />
+
+                            <Text style={styles.inputLabel}>Address</Text>
+                            <TextInput
+                                style={[styles.input, styles.textArea]}
+                                value={editPgAddress}
+                                onChangeText={setEditPgAddress}
+                                placeholder="Enter address"
+                                multiline
+                                numberOfLines={2}
+                            />
+
+                            <Text style={styles.inputLabel}>Rental Type</Text>
+                            <View style={styles.pickerWrapper}>
+                                <Picker
+                                    selectedValue={editRentalType}
+                                    onValueChange={(value) => setEditRentalType(value)}
+                                    style={styles.picker}
+                                >
+                                    <Picker.Item label="Long Term Only" value="long_term" />
+                                    <Picker.Item label="Short Term Only" value="short_term" />
+                                    <Picker.Item label="Both Long & Short Term" value="both" />
+                                </Picker>
+                            </View>
+
+                            <Text style={styles.sectionHeader}>Monthly Rent (Long Term)</Text>
+                            <View style={styles.pricingInputRow}>
+                                <View style={styles.pricingInputGroup}>
+                                    <Text style={styles.pricingLabel}>Single</Text>
+                                    <TextInput
+                                        style={styles.pricingInput}
+                                        value={editLongSingle}
+                                        onChangeText={setEditLongSingle}
+                                        placeholder="₹0"
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                                <View style={styles.pricingInputGroup}>
+                                    <Text style={styles.pricingLabel}>Double</Text>
+                                    <TextInput
+                                        style={styles.pricingInput}
+                                        value={editLongDouble}
+                                        onChangeText={setEditLongDouble}
+                                        placeholder="₹0"
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                                <View style={styles.pricingInputGroup}>
+                                    <Text style={styles.pricingLabel}>Triple</Text>
+                                    <TextInput
+                                        style={styles.pricingInput}
+                                        value={editLongTriple}
+                                        onChangeText={setEditLongTriple}
+                                        placeholder="₹0"
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                            </View>
+
+                            <Text style={styles.sectionHeader}>Daily Rent (Short Term)</Text>
+                            <View style={styles.pricingInputRow}>
+                                <View style={styles.pricingInputGroup}>
+                                    <Text style={styles.pricingLabel}>Single</Text>
+                                    <TextInput
+                                        style={styles.pricingInput}
+                                        value={editShortSingle}
+                                        onChangeText={setEditShortSingle}
+                                        placeholder="₹0"
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                                <View style={styles.pricingInputGroup}>
+                                    <Text style={styles.pricingLabel}>Double</Text>
+                                    <TextInput
+                                        style={styles.pricingInput}
+                                        value={editShortDouble}
+                                        onChangeText={setEditShortDouble}
+                                        placeholder="₹0"
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                                <View style={styles.pricingInputGroup}>
+                                    <Text style={styles.pricingLabel}>Triple</Text>
+                                    <TextInput
+                                        style={styles.pricingInput}
+                                        value={editShortTriple}
+                                        onChangeText={setEditShortTriple}
+                                        placeholder="₹0"
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                style={styles.saveBtn}
+                                onPress={savePgDetails}
+                                disabled={savingPg}
+                            >
+                                {savingPg ? (
+                                    <ActivityIndicator color="#fff" />
+                                ) : (
+                                    <Text style={styles.saveBtnText}>Save PG Details</Text>
+                                )}
+                            </TouchableOpacity>
+                        </ScrollView>
+                    </View>
+                </KeyboardAvoidingView>
             </Modal>
         </AppLayout>
     );
@@ -503,5 +734,58 @@ const styles = StyleSheet.create({
         color: "#fff",
         fontWeight: "600",
         fontSize: 16,
+    },
+
+    pricingRow: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        marginBottom: 10,
+    },
+
+    pricingItem: {
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#1a1a4e",
+        backgroundColor: "#EEF2FF",
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 8,
+        marginRight: 8,
+        marginBottom: 4,
+    },
+
+    sectionHeader: {
+        fontSize: 13,
+        fontWeight: "700",
+        color: "#1a1a4e",
+        marginTop: 16,
+        marginBottom: 10,
+    },
+
+    pricingInputRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+    },
+
+    pricingInputGroup: {
+        flex: 1,
+        marginHorizontal: 4,
+    },
+
+    pricingLabel: {
+        fontSize: 11,
+        color: "#6B7280",
+        marginBottom: 4,
+        textAlign: "center",
+    },
+
+    pricingInput: {
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        borderRadius: 10,
+        padding: 10,
+        fontSize: 14,
+        backgroundColor: "#F9FAFB",
+        textAlign: "center",
     },
 });

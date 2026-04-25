@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
     View,
     Text,
@@ -15,37 +15,63 @@ import * as ImagePicker from "expo-image-picker";
 import { Picker } from "@react-native-picker/picker";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
+import { supportApi } from "../../services/supportApi";
+import { getAccessToken } from "../../services/tokenService";
+
+const issueTypes = [
+    "App Crash",
+    "Payment Issue",
+    "Login Problem",
+    "Slow Performance",
+    "Maintenance Issue",
+    "Tenant Issue",
+    "Other"
+];
 
 export default function RaiseIssueScreen({ navigation }) {
     const [activeTab, setActiveTab] = useState("Support");
+    const [loading, setLoading] = useState(false);
+    const [userInfo, setUserInfo] = useState(null);
 
     const [form, setForm] = useState({
         title: "",
         issueType: "App Crash",
+        description: "",
         priority: "Medium",
     });
 
     const [image, setImage] = useState(null);
 
-    const issueTypes = [
-        "App Crash",
-        "Payment Issue",
-        "Login Problem",
-        "Slow Performance",
-        "Other",
-    ];
+    useEffect(() => {
+        loadUserInfo();
+    }, []);
+
+    const loadUserInfo = async () => {
+        try {
+            const token = await getAccessToken();
+            if (token) {
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                setUserInfo({
+                    ownerId: payload.id || payload.userId,
+                    name: payload.name || payload.phone,
+                    phone: payload.phone
+                });
+            }
+        } catch (err) {
+            console.log("Error loading user info:", err);
+        }
+    };
 
     const handleTabChange = (tab) => {
         setActiveTab(tab);
         navigation.navigate(tab);
     };
 
-    /* IMAGE PICK */
     const pickImage = async () => {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
         if (!permission.granted) {
-            Alert.alert("Permission required");
+            Alert.alert("Permission required", "Please allow access to your photo library");
             return;
         }
 
@@ -59,35 +85,45 @@ export default function RaiseIssueScreen({ navigation }) {
         }
     };
 
-    /* SUBMIT */
     const submitRequest = async () => {
-        if (!form.title) {
-            Alert.alert("Error", "Please enter title");
+        if (!form.title.trim()) {
+            Alert.alert("Error", "Please enter a title");
             return;
         }
 
+        if (!userInfo?.ownerId) {
+            Alert.alert("Error", "Unable to get user information");
+            return;
+        }
+
+        setLoading(true);
+
         try {
-            const res = await fetch("http://YOUR_SERVER/api/support", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    ...form,
-                    image,
-                }),
-            });
+            const requestData = {
+                ownerId: userInfo.ownerId,
+                ownerName: userInfo.name || "PG Owner",
+                ownerPhone: userInfo.phone || "",
+                title: form.title.trim(),
+                issueType: form.issueType,
+                description: form.description.trim(),
+                priority: form.priority,
+                image: image || null
+            };
 
-            const data = await res.json();
+            const response = await supportApi.submitRequest(requestData);
 
-            if (res.ok) {
-                Alert.alert("Success", "Request submitted!");
-                navigation.goBack();
+            if (response.success) {
+                Alert.alert("Success", "Your request has been submitted!", [
+                    { text: "OK", onPress: () => navigation.goBack() }
+                ]);
             } else {
-                Alert.alert("Error", data.message || "Something went wrong");
+                Alert.alert("Error", response.message || "Something went wrong");
             }
         } catch (err) {
-            Alert.alert("Error", "Server error");
+            console.log("Submit error:", err);
+            Alert.alert("Error", "Failed to submit request. Please try again.");
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -99,8 +135,17 @@ export default function RaiseIssueScreen({ navigation }) {
             showBack={true}
             navigation={navigation}
         >
-            <ScrollView showsVerticalScrollIndicator={false}>
-
+            <ScrollView showsVerticalScrollIndicator={false} style={styles.container}>
+                
+                {/* TITLE INPUT */}
+                <Text style={styles.label}>Title *</Text>
+                <TextInput
+                    style={styles.input}
+                    placeholder="Brief title for your request"
+                    placeholderTextColor="#9CA3AF"
+                    value={form.title}
+                    onChangeText={(text) => setForm({ ...form, title: text })}
+                />
 
                 {/* ISSUE TYPE DROPDOWN */}
                 <Text style={styles.label}>Issue Type</Text>
@@ -119,6 +164,43 @@ export default function RaiseIssueScreen({ navigation }) {
                     </Picker>
                 </View>
 
+                {/* DESCRIPTION */}
+                <Text style={styles.label}>Description</Text>
+                <TextInput
+                    style={[styles.input, styles.textArea]}
+                    placeholder="Describe your issue in detail..."
+                    placeholderTextColor="#9CA3AF"
+                    value={form.description}
+                    onChangeText={(text) => setForm({ ...form, description: text })}
+                    multiline
+                    numberOfLines={4}
+                    textAlignVertical="top"
+                />
+
+                {/* PRIORITY SELECTOR */}
+                <Text style={styles.label}>Priority</Text>
+                <View style={styles.priorityRow}>
+                    {["Low", "Medium", "High"].map((level) => (
+                        <TouchableOpacity
+                            key={level}
+                            style={[
+                                styles.priorityBtn,
+                                form.priority === level && styles.priorityBtnActive
+                            ]}
+                            onPress={() => setForm({ ...form, priority: level })}
+                        >
+                            <Text
+                                style={[
+                                    styles.priorityText,
+                                    form.priority === level && styles.priorityTextActive
+                                ]}
+                            >
+                                {level}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+
                 {/* IMAGE PICKER */}
                 <Text style={styles.label}>Upload Screenshot</Text>
                 <TouchableOpacity style={styles.uploadBox} onPress={pickImage}>
@@ -129,17 +211,32 @@ export default function RaiseIssueScreen({ navigation }) {
                 </TouchableOpacity>
 
                 {image && (
-                    <Image
-                        source={{ uri: image }}
-                        style={styles.preview}
-                    />
+                    <View style={styles.imageContainer}>
+                        <Image source={{ uri: image }} style={styles.preview} />
+                        <TouchableOpacity 
+                            style={styles.removeImageBtn}
+                            onPress={() => setImage(null)}
+                        >
+                            <Ionicons name="close-circle" size={24} color="#EF4444" />
+                        </TouchableOpacity>
+                    </View>
                 )}
 
-                {/* SUBMIT */}
-                <TouchableOpacity onPress={submitRequest} activeOpacity={0.9}>
-                    <LinearGradient colors={PRIMARY_GRADIENT} style={styles.submitBtn}>
+                {/* SUBMIT BUTTON */}
+                <TouchableOpacity 
+                    onPress={submitRequest} 
+                    activeOpacity={0.9}
+                    disabled={loading}
+                    style={styles.submitBtnContainer}
+                >
+                    <LinearGradient 
+                        colors={loading ? ["#9CA3AF", "#6B7280"] : PRIMARY_GRADIENT} 
+                        style={styles.submitBtn}
+                    >
                         <Ionicons name="send" size={18} color="#fff" />
-                        <Text style={styles.submitText}>Submit Request</Text>
+                        <Text style={styles.submitText}>
+                            {loading ? "Submitting..." : "Submit Request"}
+                        </Text>
                     </LinearGradient>
                 </TouchableOpacity>
 
@@ -149,77 +246,59 @@ export default function RaiseIssueScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        padding: 16,
+    },
     label: {
         marginTop: 14,
         marginBottom: 6,
         fontWeight: "600",
+        color: "#374151",
     },
-
     input: {
         backgroundColor: "#F3F4F6",
         padding: 12,
         borderRadius: 12,
+        fontSize: 14,
+        color: "#374151",
+    },
+    textArea: {
+        height: 100,
+        paddingTop: 12,
     },
     pickerWrapper: {
         backgroundColor: "#F3F4F6",
         borderRadius: 12,
         overflow: "hidden",
     },
-
     picker: {
         height: 50,
         color: "#374151",
     },
-
-    dropdownBtn: {
-        width: "100%",
-        height: 50,
-        backgroundColor: "#F3F4F6",
-        borderRadius: 12,
-    },
-    dropdownMenu: {
-        borderRadius: 12,
-        elevation: 5,          // Android
-        zIndex: 9999,          // iOS fix
-    },
-
-    dropdownRow: {
-        borderBottomColor: "#E5E7EB",
-    },
-
-    dropdownRowText: {
-        fontSize: 14,
-        color: "#374151",
-    },
-
-    dropdownText: {
-        fontSize: 14,
-        color: "#374151",
-        textAlign: "left",
-    },
-
     priorityRow: {
         flexDirection: "row",
         gap: 10,
-        marginTop: 8,
+        marginTop: 4,
     },
-
     priorityBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 20,
+        flex: 1,
+        paddingVertical: 12,
+        borderRadius: 12,
         backgroundColor: "#F3F4F6",
+        alignItems: "center",
     },
-
-    activePriority: {
+    priorityBtnActive: {
         backgroundColor: "#1a1a4e",
     },
-
     priorityText: {
-        fontSize: 12,
+        fontSize: 14,
         color: "#6B7280",
+        fontWeight: "500",
     },
-
+    priorityTextActive: {
+        color: "#fff",
+    },
     uploadBox: {
         flexDirection: "row",
         alignItems: "center",
@@ -228,27 +307,39 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         borderWidth: 1,
         borderColor: "#E5E7EB",
+        borderStyle: "dashed",
     },
-
+    imageContainer: {
+        position: "relative",
+        marginTop: 10,
+    },
     preview: {
         width: "100%",
         height: 180,
         borderRadius: 12,
-        marginTop: 10,
     },
-
+    removeImageBtn: {
+        position: "absolute",
+        top: -8,
+        right: -8,
+        backgroundColor: "#fff",
+        borderRadius: 12,
+    },
+    submitBtnContainer: {
+        marginTop: 24,
+        marginBottom: 40,
+    },
     submitBtn: {
         flexDirection: "row",
         justifyContent: "center",
         alignItems: "center",
-        padding: 14,
+        padding: 16,
         borderRadius: 14,
-        marginTop: 24,
     },
-
     submitText: {
         color: "#fff",
-        marginLeft: 6,
+        marginLeft: 8,
         fontWeight: "600",
+        fontSize: 16,
     },
 });

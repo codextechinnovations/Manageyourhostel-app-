@@ -5,13 +5,15 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, LinearGradient as SvgGrad, Stop, Rect, Polygon, Text as SvgText, ClipPath } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { clearTokens } from "../services/tokenService";
-
+import { useLanguage } from "../i18n/LanguageContext";
+import { Linking } from "react-native";
 /*
   ────────────────────────────────────────────────
   FONT SETUP — add to App.jsx / _layout.jsx:
@@ -128,7 +130,18 @@ function PGLogoSmall({ size = 22 }) {
 }
 
 export default function CustomDrawer({ onClose, navigation }) {
+  const openLink = async (url) => {
+    const supported = await Linking.canOpenURL(url);
+    if (supported) {
+      await Linking.openURL(url);
+    } else {
+      console.log("Can't open URL:", url);
+    }
+  };
+
+  const { t, locale, changeLanguage, languages } = useLanguage();
   const [showPGs, setShowPGs] = useState(false);
+  const [showLangModal, setShowLangModal] = useState(false);
   const [pgName, setPgName] = useState("");
   const [pgAddr, setPgAddr] = useState("");
   const [pgs, setPgs] = useState([]);
@@ -186,7 +199,7 @@ export default function CustomDrawer({ onClose, navigation }) {
         <View style={styles.headerTopRow}>
           <View style={styles.appNameRow}>
             <PGLogoSmall size={22} />
-            <Text style={[styles.appName, F.bold]}>PGHub</Text>
+            <Text style={[styles.appName, F.bold]}>MY Pg</Text>
           </View>
           <TouchableOpacity style={styles.closeBtn} onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="close" size={18} color="#fff" />
@@ -194,7 +207,7 @@ export default function CustomDrawer({ onClose, navigation }) {
         </View>
 
         {/* PG logo + info */}
-        <TouchableOpacity onPress={()=> navigation.navigate('MyProfile')} style={styles.pgRow}>
+        <TouchableOpacity onPress={() => navigation.navigate('MyProfile')} style={styles.pgRow}>
           <View style={styles.logoBg}>
             <PGLogo size={52} borderRadius={12} />
           </View>
@@ -258,9 +271,21 @@ export default function CustomDrawer({ onClose, navigation }) {
       <MenuItem icon="sparkles-outline" label="Cleaning And Pest Control" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("CoomingSoon")} />
       <MenuItem icon="camera-outline" label="CCTV" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("CoomingSoon")} />
       <MenuItem icon="camera-outline" label="Expenses" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("Expenses")} />
+      <MenuItem icon="globe-outline" label="Website" color="#8B5CF6" bg="#F5F3FF" onPress={() => openLink("https://owner.manageyourpg.com")} />
 
-      {/* ══════════ HELP ══════════ */} 
+      {/* ══════════ HELP ══════════ */}
       <SectionLabel label="Help" />
+
+      <TouchableOpacity style={styles.menuItem} onPress={() => setShowLangModal(true)} activeOpacity={0.8}>
+        <View style={[styles.menuIconBox, { backgroundColor: "#EEF2FF" }]}>
+          <Ionicons name="language-outline" size={19} color="#6366F1" />
+        </View>
+        <View style={styles.langMenuContent}>
+          <Text style={[styles.menuLabel, F.semibold]}>{t("language")}</Text>
+          <Text style={styles.currentLang}>{languages.find(l => l.code === locale)?.nativeName || "English"}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={15} color="#D1D5DB" />
+      </TouchableOpacity>
 
       <MenuItem icon="headset-outline" label="Support" color="#F59E0B" bg="#FFFBEB" onPress={() => navigate("Support")} />
 
@@ -272,22 +297,70 @@ export default function CustomDrawer({ onClose, navigation }) {
         <Text style={[styles.logoutText, F.semibold]}>Logout</Text>
       </TouchableOpacity>
 
+      {/* ══════════ LANGUAGE MODAL ══════════ */}
+      <Modal visible={showLangModal} transparent animationType="fade">
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowLangModal(false)}
+        >
+          <View style={styles.langModal}>
+            <View style={styles.langModalHeader}>
+              <Text style={[styles.langModalTitle, F.bold]}>Select Language</Text>
+              <TouchableOpacity onPress={() => setShowLangModal(false)}>
+                <Ionicons name="close" size={22} color="#374151" />
+              </TouchableOpacity>
+            </View>
+
+            {languages.map((lang) => (
+              <TouchableOpacity
+                key={lang.code}
+                style={[
+                  styles.langOption,
+                  locale === lang.code && styles.langOptionActive
+                ]}
+                onPress={() => {
+                  changeLanguage(lang.code);
+                  setShowLangModal(false);
+                }}
+              >
+                <View style={styles.langOptionLeft}>
+                  <Text style={[
+                    styles.langOptionText,
+                    F.semibold,
+                    locale === lang.code && styles.langOptionTextActive
+                  ]}>
+                    {lang.nativeName}
+                  </Text>
+                  <Text style={styles.langOptionSubtext}>{lang.name}</Text>
+                </View>
+                {locale === lang.code && (
+                  <Ionicons name="checkmark-circle" size={22} color="#10B981" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
       {/* ══════════ FOOTER ══════════ */}
       <View style={styles.footer}>
         <View style={styles.footerLogoRow}>
           <PGLogoSmall size={20} />
           <View>
-            <Text style={[styles.footerAppName, F.extrabold]}>PGHub</Text>
-            <Text style={[styles.footerTagline, F.medium]}>PG MANAGEMENT</Text>
+            <Text style={[styles.footerAppName, F.extrabold]}>MY PG</Text>
+            <Text style={[styles.footerTagline, F.medium]}>MANAGE YOUR PG</Text>
           </View>
         </View>
 
         <View style={styles.footerLinks}>
-          <TouchableOpacity><Text style={[styles.footerLink, F.medium]}>About Us</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => openLink("https://codextechinnovations.com/#workflow")}><Text style={[styles.footerLink, F.medium]}>About Us</Text></TouchableOpacity>
           <Text style={styles.footerDot}>·</Text>
-          <TouchableOpacity><Text style={[styles.footerLink, F.medium]}>Contact Us</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => openLink("https://manageyourpg.com/")}><Text style={[styles.footerLink, F.medium]}>Contact Us</Text></TouchableOpacity>
           <Text style={styles.footerDot}>·</Text>
-          <TouchableOpacity><Text style={[styles.footerLink, F.medium]}>Privacy</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => openLink("https://getyourstay.in/privacy")}><Text style={[styles.footerLink, F.medium]}>Privacy</Text></TouchableOpacity>
+          {/* <TouchableOpacity onPress={() => openLink("https://owner.manageyourpg.com/login")}><Text style={[styles.footerLink, F.medium]}>Use Our website</Text></TouchableOpacity> */}
+
         </View>
 
         <Text style={[styles.version, F.regular]}>Version 1.0.0</Text>
@@ -426,4 +499,47 @@ const styles = StyleSheet.create({
   footerDot: { fontSize: 11, color: "#D1D5DB" },
   version: { fontSize: 10, color: "#9CA3AF", marginBottom: 3 },
   powered: { fontSize: 10, color: "#C4C9D4" },
+
+  /* Language Menu */
+  langMenuContent: { flex: 1 },
+  currentLang: { fontSize: 11, color: "#9CA3AF", marginTop: 2 },
+
+  /* Language Modal */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  langModal: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    width: "100%",
+    maxWidth: 320,
+    overflow: "hidden",
+  },
+  langModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+  },
+  langModalTitle: { fontSize: 17, color: "#111827" },
+  langOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#F3F4F6",
+  },
+  langOptionActive: { backgroundColor: "#F0FDF4" },
+  langOptionLeft: { flex: 1 },
+  langOptionText: { fontSize: 15, color: "#374151" },
+  langOptionTextActive: { color: "#10B981" },
+  langOptionSubtext: { fontSize: 12, color: "#9CA3AF", marginTop: 2 },
 });

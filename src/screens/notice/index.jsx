@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,23 +8,77 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Alert,
+  ActivityIndicator,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { Picker } from "@react-native-picker/picker";
+import { Ionicons } from "@expo/vector-icons";
 import AppLayout from "../../layout/AppLayout";
+import API from "../../services/api";
+import { getPgId } from "../../helper/pgHelper";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const THEME_COLORS = ["#dc2626", "#b91c1c", "#7f1d1d"];
 const SendNotice = ({ navigation }) => {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
+  const [tenantType, setTenantType] = useState("active");
+  const [pgId, setPgId] = useState("");
+  const [pgs, setPgs] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-  const handleSend = () => {
+  useEffect(() => {
+    loadPGs();
+  }, []);
+
+  const loadPGs = async () => {
+    try {
+      const stored = await AsyncStorage.getItem("pgs");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setPgs(parsed || []);
+        if (parsed.length > 0) {
+          setPgId(parsed[0]._id || parsed[0].id || "");
+        }
+      }
+    } catch (e) {
+      console.log("Error loading PGs:", e);
+    }
+  };
+
+  const handleSend = async () => {
     if (!title.trim() || !message.trim()) {
-      alert("Please enter both title and message.");
+      Alert.alert("Error", "Please enter both title and message.");
       return;
     }
-    // TODO: send to backend / WhatsApp / email etc.
-    alert("Notice sent (demo).");
-    navigation.goBack();
+
+    try {
+      setLoading(true);
+      
+      const payload = {
+        subject: title.trim(),
+        message: message.trim(),
+        tenantType: tenantType,
+      };
+
+      if (pgId) {
+        payload.pgId = pgId;
+      }
+
+      const res = await API.post("/email/bulk", payload);
+
+      Alert.alert(
+        "Success ✅",
+        `Notice sent to ${res.data?.results?.total || 0} tenants`,
+        [{ text: "OK", onPress: () => navigation.goBack() }]
+      );
+    } catch (err) {
+      console.log("Send notice error:", err.response?.data || err.message);
+     
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -46,7 +100,7 @@ const SendNotice = ({ navigation }) => {
           >
             <Text style={styles.heading}>Create Notice</Text>
             <Text style={styles.subHeading}>
-              Send important updates to your tenants in one place.
+              Send important updates to your tenants via email.
             </Text>
 
             <View style={styles.card}>
@@ -70,23 +124,68 @@ const SendNotice = ({ navigation }) => {
                 onChangeText={setMessage}
               />
 
-              <Text style={styles.hint}>
-                This notice will be shared with Active tenants. Make it clear
-                and concise.
-              </Text>
+              <Text style={[styles.label, { marginTop: 16 }]}>Send To</Text>
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={tenantType}
+                  onValueChange={(value) => setTenantType(value)}
+                  style={styles.picker}
+                >
+                  <Picker.Item label="Active Tenants" value="active" />
+                  <Picker.Item label="Tenants on Notice" value="notice" />
+                  <Picker.Item label="Moved Out Tenants" value="moved_out" />
+                </Picker>
+              </View>
+
+              {pgs.length > 1 && (
+                <>
+                  <Text style={[styles.label, { marginTop: 16 }]}>Select PG (Optional)</Text>
+                  <View style={styles.pickerContainer}>
+                    <Picker
+                      selectedValue={pgId}
+                      onValueChange={(value) => setPgId(value)}
+                      style={styles.picker}
+                    >
+                      <Picker.Item label="All PGs" value="" />
+                      {pgs.map((pg) => (
+                        <Picker.Item
+                          key={pg._id || pg.id}
+                          label={pg.name || "PG"}
+                          value={pg._id || pg.id}
+                        />
+                      ))}
+                    </Picker>
+                  </View>
+                </>
+              )}
+
+              <View style={styles.infoBox}>
+                <Ionicons name="information-circle-outline" size={18} color="#6b7280" />
+                <Text style={styles.infoText}>
+                  This notice will be sent via email to {tenantType === "active" ? "active" : tenantType === "notice" ? "tenants on notice" : "moved out"} tenants.
+                </Text>
+              </View>
             </View>
           </ScrollView>
 
           {/* Bottom fixed Send button */}
           <View style={styles.footer}>
-            <TouchableOpacity style={styles.footerButton} onPress={handleSend}>
+            <TouchableOpacity 
+              style={styles.footerButton} 
+              onPress={handleSend}
+              disabled={loading}
+            >
               <LinearGradient
                 colors={THEME_COLORS}
                 style={styles.footerGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
               >
-                <Text style={styles.footerButtonText}>Send Notice</Text>
+                {loading ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.footerButtonText}>Send Notice</Text>
+                )}
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -153,6 +252,32 @@ const styles = StyleSheet.create({
     marginTop: 12,
     fontSize: 12,
     color: "#9ca3af",
+  },
+  pickerContainer: {
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    borderRadius: 10,
+    backgroundColor: "#f9fafb",
+    overflow: "hidden",
+  },
+  picker: {
+    height: 50,
+    color: "#111827",
+  },
+  infoBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginTop: 16,
+    padding: 12,
+    backgroundColor: "#f3f4f6",
+    borderRadius: 8,
+    gap: 8,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 12,
+    color: "#6b7280",
+    lineHeight: 18,
   },
   footer: {
     position: "absolute",

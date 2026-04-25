@@ -9,7 +9,7 @@ import {
 import { navigate } from "../navigation/RootNavigation";
 
 const API = axios.create({
-  baseURL: "https://impulsive-bert-beardlike.ngrok-free.dev/api",
+  baseURL: "https://api.manageyourpg.com/api",
   timeout: 10000,
 });
 
@@ -73,7 +73,7 @@ API.interceptors.response.use(
         const refreshToken = await getRefreshToken();
 
         const res = await axios.post(
-          "https://impulsive-bert-beardlike.ngrok-free.dev/api/pg-owner/refresh",
+          "https://api.manageyourpg.com/api/pg-owner/refresh",
           { refreshToken }
         );
 

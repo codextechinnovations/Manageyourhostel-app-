@@ -16,13 +16,16 @@ import AppLayout from "../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../helper/color";
 import * as DocumentPicker from "expo-document-picker";
 import { Alert } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../services/api";
 import { getPgId } from "../helper/pgHelper";
+
 export default function TenantsScreen({ navigation }) {
     const [activeTab, setActiveTab] = useState("Tenants");
     const [filter, setFilter] = useState("Tenants");
     const [search, setSearch] = useState("");
     const [tenants, setTenants] = useState([]);
+
     const [loading, setLoading] = useState(true);
     const [requestCount, setRequestCount] = useState(0);
 
@@ -31,7 +34,7 @@ export default function TenantsScreen({ navigation }) {
         navigation.navigate(tab);
     };
 
-    const filters = ["All", "Active", "Vacated", "Notice", "Due"];
+    const filters = ["All", "Active", "Vacated", "Notice", "Due", "Daily Stay", "Monthly Stay"];
 
     const loadTenants = async () => {
         try {
@@ -41,13 +44,12 @@ export default function TenantsScreen({ navigation }) {
                 setLoading(false);
                 return;
             }
-            
+
             const month = String(new Date().getMonth() + 1);
             const year = String(new Date().getFullYear());
-            
+
             const res = await API.get(`/tenants?pgId=${pgId}&month=${month}&year=${year}`);
-            console.log("Tenants response:", JSON.stringify(res)?.slice(0, 500));
-            
+
             let tenantsData = [];
             if (res && res.data && Array.isArray(res.data.data)) {
                 tenantsData = res.data.data;
@@ -69,7 +71,7 @@ export default function TenantsScreen({ navigation }) {
         try {
             const owner = await AsyncStorage.getItem("owner");
             const parsedOwner = JSON.parse(owner);
-            
+
             const res = await API.get(`tenantRequest/owner-requests/${parsedOwner.id}`);
             if (res.data && res.data.data) {
                 setRequestCount(res.data.data.length);
@@ -86,57 +88,71 @@ export default function TenantsScreen({ navigation }) {
             fetchRequestCount();
         }, [])
     );
-const handleImport = async () => {
-    try {
-        const result = await DocumentPicker.getDocumentAsync({
-            type: [
-                "application/pdf",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                "application/vnd.ms-excel"
-            ],
-            copyToCacheDirectory: true
-        });
 
-        if (result.canceled) return;
+    const handleImport = async () => {
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: [
+                    "application/pdf",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.ms-excel"
+                ],
+                copyToCacheDirectory: true
+            });
 
-        const file = result.assets[0];
-        const name = file.name.toLowerCase();
+            if (result.canceled) return;
 
-        if (
-            name.endsWith(".pdf") ||
-            name.endsWith(".xlsx") ||
-            name.endsWith(".xls")
-        ) {
-            Alert.alert("Import Successful", `Selected file: ${file.name}`);
-            
-            // later you can parse excel here
-        } else {
-            Alert.alert(
-                "Invalid Format",
-                "Only Excel (.xlsx, .xls) and PDF files are allowed."
-            );
+            const file = result.assets[0];
+            const name = file.name.toLowerCase();
+
+            if (
+                name.endsWith(".pdf") ||
+                name.endsWith(".xlsx") ||
+                name.endsWith(".xls")
+            ) {
+                Alert.alert("Import Successful", `Selected file: ${file.name}`);
+                // later you can parse excel here
+            } else {
+                Alert.alert(
+                    "Invalid Format",
+                    "Only Excel (.xlsx, .xls) and PDF files are allowed."
+                );
+            }
+        } catch (error) {
+            Alert.alert("Error", "Something went wrong while importing file.");
         }
-    } catch (error) {
-        Alert.alert("Error", "Something went wrong while importing file.");
-    }
-};
+    };
+
     /* ---------------- SUMMARY ---------------- */
 
     const activeTenants = tenants.filter(t => (t.status || t.tenantStatus) === "active");
     const paidTenants = activeTenants.filter(t => t.paidThisMonth || t.paid_this_month > 0);
     const dueTenants = activeTenants.filter(t => !t.paidThisMonth && t.paid_this_month === 0);
+    const dailyStayTenants = tenants.filter(t => {
+        const stayType = (t.stayType || t.stay_type || t.rentType || t.rent_type || "").toLowerCase();
+        return stayType === "daily" || stayType === "daily stay";
+    });
+    const monthlyStayTenants = tenants.filter(t => {
+        const stayType = (t.stayType || t.stay_type || t.rentType || t.rent_type || "").toLowerCase();
+        return stayType === "monthly" || stayType === "monthly stay";
+    });
 
     /* ---------------- FILTER ---------------- */
 
     const filteredTenants = tenants
         .filter(t => {
             const status = t.status || t.tenantStatus;
+            const stayType = (t.stayType || t.stay_type || t.rentType || t.rent_type || "").toLowerCase();
+
             if (filter === "Active") return status === "active";
             if (filter === "Vacated") return status === "moved_out" || status === "left" || status === "vacated";
             if (filter === "Notice") return status === "notice_period" || status === "notice";
-
             if (filter === "Due")
                 return status === "active" && !(t.paidThisMonth || t.paid_this_month > 0);
+            if (filter === "Daily Stay")
+                return stayType === "daily" || stayType === "daily stay";
+            if (filter === "Monthly Stay")
+                return stayType === "monthly" || stayType === "monthly stay";
             return true;
         })
         .filter(t =>
@@ -178,7 +194,6 @@ const handleImport = async () => {
                         value={search}
                         onChangeText={setSearch}
                         placeholderTextColor={'black'}
-
                     />
                 </View>
 
@@ -202,26 +217,25 @@ const handleImport = async () => {
 
                 {/* Add Tenant */}
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <TouchableOpacity style={{width:Dimensions.get('screen').width / 2.3}} onPress={() => navigation.navigate("AddTenent")} activeOpacity={0.9}>
+                    <TouchableOpacity style={{ width: Dimensions.get('screen').width / 2.3 }} onPress={() => navigation.navigate("AddTenent")} activeOpacity={0.9}>
                         <LinearGradient colors={PRIMARY_GRADIENT} style={styles.addBtn}>
                             <Ionicons name="add" size={20} color="#fff" />
                             <Text style={styles.addBtnText}>Add Tenant</Text>
                         </LinearGradient>
                     </TouchableOpacity>
-                    
-                       <TouchableOpacity style={{width:Dimensions.get('screen').width / 2.3}} onPress={() => navigation.navigate("CheckinRequest")} activeOpacity={0.9}>
-                         <LinearGradient colors={["#10B981", "#059669"]} style={styles.addBtn}>
-                           <Ionicons name="paper-plane-outline" size={20} color="#fff" />
-                           <Text style={styles.addBtnText}>Requests</Text>
-                           {requestCount > 0 && (
-                             <View style={{position: 'absolute', right: -8, top: -8, backgroundColor: '#ef4444', borderRadius: 12, paddingHorizontal: 6, paddingVertical: 2}}>
-                               <Text style={{color: '#fff', fontSize: 10, fontWeight: '600'}}>{requestCount}</Text>
-                             </View>
-                           )}
-                         </LinearGradient>
-                       </TouchableOpacity>
-                </View>
 
+                    <TouchableOpacity style={{ width: Dimensions.get('screen').width / 2.3 }} onPress={() => navigation.navigate("CheckinRequest")} activeOpacity={0.9}>
+                        <LinearGradient colors={["#10B981", "#059669"]} style={styles.addBtn}>
+                            <Ionicons name="paper-plane-outline" size={20} color="#fff" />
+                            <Text style={styles.addBtnText}>Requests</Text>
+                            {requestCount > 0 && (
+                                <View style={{ position: 'absolute', right: -8, top: -8, backgroundColor: '#ef4444', borderRadius: 12, paddingHorizontal: 6, paddingVertical: 2 }}>
+                                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '600' }}>{requestCount}</Text>
+                                </View>
+                            )}
+                        </LinearGradient>
+                    </TouchableOpacity>
+                </View>
 
                 {/* Summary */}
                 <View style={styles.summaryRow}>
@@ -245,82 +259,131 @@ const handleImport = async () => {
                     </View>
                 </View>
 
+                {/* Daily / Monthly Summary (shown when those filters are selected) */}
+                <View style={styles.stayTypeSummary}>
+                    <TouchableOpacity onPress={() => setFilter('Daily Stay')} style={[styles.stayTypeSummaryCard, { backgroundColor: filter === 'Daily Stay' ? '#2d2d7e' : '#ffff' }]}>
+                        <Text style={[styles.stayTypeSummaryLabel, { color: filter === 'Daily Stay' ? '#ffffff' : '#000' }]}>Short Stay</Text>
+                        <Text style={[styles.stayTypeSummaryValue, { color: filter === 'Daily Stay' ? '#ffffff' : '#000' }]}>{`(${dailyStayTenants.length})`}</Text>
+
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setFilter('Monthly Stay')} style={[styles.stayTypeSummaryCard,{ backgroundColor: filter === 'Monthly Stay' ? '#2d2d7e' : '#ffff' }]}>
+                        <Text style={[styles.stayTypeSummaryLabel,{ color: filter === 'Monthly Stay' ? '#ffffff' : '#000' }]}>Monthly Stay</Text>
+                                                <Text style={[styles.stayTypeSummaryValue, { color: filter === 'Monthly Stay' ? '#ffffff' : '#000' }]}>{`(${monthlyStayTenants.length})`}</Text>
+
+                    </TouchableOpacity>
+                </View>
+
                 <Text style={styles.totalText}>
-                    {filteredTenants.length} Tenants
+                    {filteredTenants.length} Tenant{filteredTenants.length !== 1 ? "s" : ""}
+                    {filter !== "All" ? ` (${filter})` : ""}
                 </Text>
 
                 {/* Tenant Cards */}
-                {filteredTenants.map((tenant) => (
-                    <TouchableOpacity
-                        key={tenant._id || tenant.id}
-                        onPress={() => navigation.navigate("TenentDetail", { id: tenant._id || tenant.id })}
-                        style={styles.card}
-                    >
-                        <View style={styles.cardHeader}>
-                            <View style={styles.avatar}>
-                                <Text style={{ color: "#fff", fontWeight: "600" }}>
-                                    {(tenant.name || tenant.tenantName || "").slice(0, 2).toUpperCase()}
-                                </Text>
-                            </View>
+                {filteredTenants.length === 0 && (
+                    <View style={styles.emptyState}>
+                        <Ionicons name="people-outline" size={48} color="#D1D5DB" />
+                        <Text style={styles.emptyText}>No tenants found</Text>
+                        <Text style={styles.emptySubText}>
+                            {filter !== "All"
+                                ? `No tenants match the "${filter}" filter.`
+                                : "Add your first tenant to get started."}
+                        </Text>
+                    </View>
+                )}
 
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.name}>{tenant.name || tenant.tenantName}</Text>
-                                <Text style={styles.room}>
-                                    📍 Room {tenant.roomNumber || tenant.room_number}
-                                </Text>
-                            </View>
-                            {((tenant.status || tenant.tenantStatus) === "active") && (
+                {filteredTenants.map((tenant) => {
+                    const stayType = (tenant.stayType || tenant.stay_type || tenant.rentType || tenant.rent_type || "").toLowerCase();
+                    const isDaily = stayType === "daily" || stayType === "daily stay";
+                    const isMonthly = stayType === "monthly" || stayType === "monthly stay";
+                    const status = tenant.status || tenant.tenantStatus;
+
+                    return (
+                        <TouchableOpacity
+                            key={tenant._id || tenant.id}
+                            onPress={() => navigation.navigate("TenentDetail", { id: tenant._id || tenant.id })}
+                            style={styles.card}
+                        >
+                            <View style={styles.cardHeader}>
+                                <View style={[styles.avatar, isDaily && styles.avatarDaily, isMonthly && styles.avatarMonthly]}>
+                                    <Text style={{ color: "#fff", fontWeight: "600" }}>
+                                        {(tenant.name || tenant.tenantName || "").slice(0, 2).toUpperCase()}
+                                    </Text>
+                                </View>
+
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.name}>{tenant.name || tenant.tenantName}</Text>
+                                    <Text style={styles.room}>
+                                        📍 Room {tenant.roomNumber || tenant.room_number}
+                                    </Text>
+                                    {/* Stay Type Badge */}
+                                    {stayType && (
+                                        <View style={[
+                                            styles.stayTypeBadge,
+                                            isDaily && styles.stayTypeBadgeDaily,
+                                            isMonthly && styles.stayTypeBadgeMonthly,
+                                        ]}>
+                                            <Ionicons
+                                                name={isDaily ? "today" : "calendar"}
+                                                size={10}
+                                                color={isDaily ? "#6366F1" : "#F59E0B"}
+                                            />
+                                            <Text style={[
+                                                styles.stayTypeBadgeText,
+                                                isDaily && { color: "#6366F1" },
+                                                isMonthly && { color: "#F59E0B" },
+                                            ]}>
+                                                {stayType.charAt(0).toUpperCase() + stayType.slice(1)}
+                                            </Text>
+                                        </View>
+                                    )}
+                                </View>
+
                                 <View>
+                                    {status === "active" && (
+                                        <View>
+                                            <View style={styles.activeBadge}>
+                                                <Text style={styles.badgeText}>Active</Text>
+                                            </View>
+                                            <View
+                                                style={[
+                                                    styles.paidBadge,
+                                                    { backgroundColor: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#D1FAE5" : "#FEE2E2" }
+                                                ]}
+                                            >
+                                                <Text
+                                                    style={{
+                                                        fontSize: 10,
+                                                        color: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#16A34A" : "red",
+                                                    }}
+                                                >
+                                                    {(tenant.paidThisMonth || tenant.paid_this_month > 0) ? "Paid" : "Amount Due"}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    )}
 
-                                    <View style={styles.activeBadge}>
-                                        <Text style={styles.badgeText}>
-                                            Active
-                                        </Text>
-                                    </View>
+                                    {(status === "notice_period" || status === "notice") && (
+                                        <View style={[styles.activeBadge, { backgroundColor: "#FEF3C7" }]}>
+                                            <Text style={[styles.badgeText, { color: "#92400E" }]}>Notice</Text>
+                                        </View>
+                                    )}
 
-                                    <View
-                                        style={[
-                                            styles.paidBadge,
-                                            { backgroundColor: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#D1FAE5" : "#FEE2E2" }
-                                        ]}
-                                    >
-                                        <Text
-                                            style={{
-                                                fontSize: 10,
-                                                color: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#16A34A" : "red",
-                                            }}
-                                        >
-                                            {(tenant.paidThisMonth || tenant.paid_this_month > 0) ? "Paid" : "Amount Due"}
-                                        </Text>
-                                    </View>
+                                    {(status === "moved_out" || status === "left" || status === "vacated") && (
+                                        <View style={[styles.activeBadge, { backgroundColor: "#FEE2E2" }]}>
+                                            <Text style={[styles.badgeText, { color: "#DC2626" }]}>Vacated</Text>
+                                        </View>
+                                    )}
                                 </View>
-                            )}
-
-                            {((tenant.status || tenant.tenantStatus) === "notice_period" || (tenant.status || tenant.tenantStatus) === "notice") && (
-                                <View style={[styles.activeBadge, { backgroundColor: "#FEF3C7" }]}>
-                                    <Text style={[styles.badgeText, { color: "#92400E" }]}>
-                                        Notice
-                                    </Text>
-                                </View>
-                            )}
-
-                            {((tenant.status || tenant.tenantStatus) === "moved_out" || (tenant.status || tenant.tenantStatus) === "left" || (tenant.status || tenant.tenantStatus) === "vacated") && (
-                                <View style={[styles.activeBadge, { backgroundColor: "#FEE2E2" }]}>
-                                    <Text style={[styles.badgeText, { color: "#DC2626" }]}>
-                                        Vacated
-                                    </Text>
-                                </View>
-                            )}
-
-                        </View>
-
-                    </TouchableOpacity>
-                ))}
+                            </View>
+                        </TouchableOpacity>
+                    );
+                })}
 
             </ScrollView>
         </AppLayout>
     );
 }
+
 const styles = StyleSheet.create({
     searchBox: {
         flexDirection: "row",
@@ -328,7 +391,7 @@ const styles = StyleSheet.create({
         backgroundColor: "#F3F4F6",
         padding: 5,
         borderRadius: 12,
-        borderWidth:0.1
+        borderWidth: 0.1,
     },
 
     filterTab: {
@@ -337,9 +400,8 @@ const styles = StyleSheet.create({
         borderRadius: 20,
         backgroundColor: "#F3F4F6",
         marginRight: 10,
-        borderWidth:0.1,
-        elevation:5,
-        
+        borderWidth: 0.1,
+        elevation: 5,
     },
 
     activeFilter: {
@@ -390,9 +452,58 @@ const styles = StyleSheet.create({
         color: "#6B7280",
     },
 
+    stayTypeSummary: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        marginVertical: 10,
+    },
+
+    stayTypeSummaryCard: {
+        backgroundColor: "#fff",
+        width: "47%",
+        padding: 14,
+        borderRadius: 14,
+        alignItems: "center",
+        flexDirection: "row",
+        justifyContent: "center",
+        gap: 8,
+    },
+
+    stayTypeSummaryValue: {
+        fontSize: 12,
+        fontWeight: "700",
+        color: "#1a1a4e",
+    },
+
+    stayTypeSummaryLabel: {
+        fontSize: 12,
+        color: "#6B7280",
+    },
+
     totalText: {
         marginVertical: 10,
         fontWeight: "500",
+    },
+
+    emptyState: {
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 40,
+    },
+
+    emptyText: {
+        fontSize: 16,
+        fontWeight: "600",
+        color: "#6B7280",
+        marginTop: 12,
+    },
+
+    emptySubText: {
+        fontSize: 13,
+        color: "#9CA3AF",
+        marginTop: 4,
+        textAlign: "center",
+        paddingHorizontal: 40,
     },
 
     card: {
@@ -418,6 +529,14 @@ const styles = StyleSheet.create({
         marginRight: 12,
     },
 
+    avatarDaily: {
+        backgroundColor: "#6366F1",
+    },
+
+    avatarMonthly: {
+        backgroundColor: "#F59E0B",
+    },
+
     name: {
         fontWeight: "600",
     },
@@ -425,6 +544,32 @@ const styles = StyleSheet.create({
     room: {
         fontSize: 12,
         color: "#6B7280",
+    },
+
+    stayTypeBadge: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        backgroundColor: "#F3F4F6",
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
+        marginTop: 4,
+        alignSelf: "flex-start",
+    },
+
+    stayTypeBadgeDaily: {
+        backgroundColor: "#EEF2FF",
+    },
+
+    stayTypeBadgeMonthly: {
+        backgroundColor: "#FFFBEB",
+    },
+
+    stayTypeBadgeText: {
+        fontSize: 10,
+        color: "#6B7280",
+        fontWeight: "500",
     },
 
     activeBadge: {
@@ -472,4 +617,4 @@ const styles = StyleSheet.create({
         fontWeight: "600",
         fontSize: 12,
     },
-})
+});

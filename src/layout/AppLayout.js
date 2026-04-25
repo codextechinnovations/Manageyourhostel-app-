@@ -5,7 +5,6 @@ import {
   TouchableWithoutFeedback,
   StyleSheet,
   Dimensions,
-  StatusBar,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -52,70 +51,51 @@ export default function AppLayout({
   };
 
   return (
-    <>
-      {/* STATUS BAR */}
+    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
 
-      <StatusBar
-        backgroundColor="#1a1a4e"
-        barStyle="light-content"
-      />
+      <LinearGradient
+        colors={["#EEF2FF", "#F8FAFC"]}
+        style={{ flex: 1 }}
+      >
 
-      <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+        <Header
+          title={title}
+          onMenuPress={openDrawer}
+          showBack={showBack}
+          onBackPress={() => navigation.goBack()}
+          navigation={navigation}
+        />
 
-        {/* GRADIENT BACKGROUND */}
+        <View style={styles.contentContainer}>
+          {children}
+        </View>
 
-        <LinearGradient
-          colors={["#EEF2FF", "#F8FAFC"]}
-          style={{ flex: 1 }}
-        >
-
-          {/* HEADER */}
-
-          <Header
-            title={title}
-            onMenuPress={openDrawer}
-            showBack={showBack}
-            onBackPress={() => navigation.goBack()}
-            navigation={navigation}
-          />
-
-          {/* MAIN CONTENT */}
-
-          <View style={styles.contentContainer}>
-            {children}
-          </View>
-
-          {/* BOTTOM NAV */}
-          {!hideBottom && (
-            <BottomBar active={activeTab} onChange={onTabChange} />
-
-          )}
-
-        </LinearGradient>
-
-        {/* DRAWER */}
-
-        {drawerOpen && (
-          <>
-            <TouchableWithoutFeedback onPress={closeDrawer}>
-              <View style={styles.overlay} />
-            </TouchableWithoutFeedback>
-
-            <Animated.View
-              style={[
-                styles.drawerContainer,
-                { transform: [{ translateX: slideAnim }] },
-              ]}
-            >
-              <CustomDrawer
-                navigation={navigation}
-                onClose={closeDrawer}
-              />
-            </Animated.View>
-          </>
+        {!hideBottom && (
+          <BottomBar active={activeTab} onChange={onTabChange} />
         )}
-      </SafeAreaView>
-    </>
+
+      </LinearGradient>
+
+      {drawerOpen && (
+        <>
+          <TouchableWithoutFeedback onPress={closeDrawer}>
+            <View style={styles.overlay} />
+          </TouchableWithoutFeedback>
+
+          <Animated.View
+            style={[
+              styles.drawerContainer,
+              { transform: [{ translateX: slideAnim }] },
+            ]}
+          >
+            <CustomDrawer
+              navigation={navigation}
+              onClose={closeDrawer}
+            />
+          </Animated.View>
+        </>
+      )}
+    </SafeAreaView>
   );
 }
 

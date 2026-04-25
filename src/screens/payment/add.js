@@ -10,7 +10,9 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
+import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
+import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
 
@@ -21,11 +23,15 @@ export default function AddPaymentScreen({ route, navigation }) {
   const [tenants, setTenants] = useState([]);
   const [tenantId, setTenantId] = useState("");
   const [roomNumber, setRoomNumber] = useState("");
+  const [monthlyRent, setMonthlyRent] = useState(0);
 
   const [amount, setAmount] = useState("");
   const [mode, setMode] = useState("");
   const [month, setMonth] = useState("");
   const [notes, setNotes] = useState("");
+
+  const [rentStatus, setRentStatus] = useState(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
 
   const passedTenantId = route?.params?.tenantId;
 
@@ -34,65 +40,165 @@ export default function AddPaymentScreen({ route, navigation }) {
     navigation.navigate(tab);
   };
 
+  /* ---------------- CHECK RENT STATUS ---------------- */
+  const checkRentStatus = async (tid, m) => {
+    if (!tid || !m) return;
+    
+    try {
+      setCheckingStatus(true);
+      const res = await API.get(`/payments/rent-status?tenantId=${tid}&month=${m}&year=${new Date().getFullYear()}`);
+      
+      if (res?.data?.success) {
+        setRentStatus(res.data.data);
+        if (res.data.data.isFullyPaid) {
+          setAmount("0");
+          Alert.alert(
+            "Rent Fully Paid ✅",
+            `${res.data.data.tenantName} has already paid ₹${res.data.data.monthlyRent} for this month. Balance: ₹0`
+          );
+        } else {
+          const pending = res.data.data.pendingAmount;
+          setAmount(String(pending));
+          Alert.alert(
+            "Partial Payment Due ⚠️",
+            `${res.data.data.tenantName} has paid ₹${res.data.data.totalPaid} of ₹${res.data.data.monthlyRent}. Pending: ₹${pending}`
+          );
+        }
+      }
+    } catch (err) {
+      console.log("Error checking rent status:", err);
+      setRentStatus(null);
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
   /* ---------------- LOAD TENANTS ---------------- */
 
   useEffect(() => {
-    const loadTenants = async () => {
-      try {
-        const pgId = await getPgId();
-        if (!pgId) return;
-        
-        const res = await API.get(`/tenants?pgId=${pgId}`);
-        let tenantsData = [];
-        if (res && res.data && Array.isArray(res.data.data)) {
-          tenantsData = res.data.data;
-        } else if (res && Array.isArray(res)) {
-          tenantsData = res;
-        }
-        const activeTenants = tenantsData.filter(t => 
-          (t.status || t.tenantStatus) === "active" || 
-          (t.status || t.tenantStatus) === "notice_period"
-        );
-        setTenants(activeTenants);
+  const loadTenants = async () => {
+    try {
+      const pgId = await getPgId();
+      if (!pgId) return;
 
-        if (passedTenantId) {
-          const selected = activeTenants.find(t => (t._id || t.id) === passedTenantId);
-          if (selected) {
-            setTenantId(selected._id || selected.id);
-            setRoomNumber(selected.roomNumber || selected.room_number || "");
-            setAmount(String(selected.rent || selected.monthlyRent || 0));
+      const res = await API.get(`/tenants?pgId=${pgId}`);
+
+      let tenantsData = [];
+
+      if (res?.data?.data && Array.isArray(res.data.data)) {
+        tenantsData = res.data.data;
+      } else if (Array.isArray(res)) {
+        tenantsData = res;
+      }
+
+      const activeTenants = tenantsData.filter(
+        (t) =>
+          (t.status || t.tenantStatus) === "active" ||
+          (t.status || t.tenantStatus) === "notice_period"
+      );
+
+      setTenants(activeTenants);
+
+      if (passedTenantId) {
+        const selected = activeTenants.find(
+          (t) => (t._id || t.id) === passedTenantId
+        );
+
+        if (selected) {
+          setTenantId(selected._id || selected.id);
+          setRoomNumber(
+            selected.roomNumber || selected.room_number || ""
+          );
+
+          const stayType =
+            selected.stayType ||
+            selected.stay_type ||
+            selected.rentType ||
+            selected.rent_type ||
+            "monthly";
+
+          if (stayType.toLowerCase() === "daily") {
+            const rent =
+              selected.rent ||
+              selected.dailyRent ||
+              selected.rentPerBed ||
+              0;
+
+            setMonthlyRent(rent);
+            setAmount(String(rent));
+          } else {
+            const rent =
+              selected.rent ||
+              selected.monthlyRent ||
+              0;
+
+            setMonthlyRent(rent);
+            setAmount(String(rent));
           }
         }
-      } catch (e) {
-        console.log("Error loading tenants:", e);
       }
-    };
+    } catch (e) {
+      console.log("Error loading tenants:", e);
+    }
+  };
 
-    loadTenants();
-  }, []);
+  loadTenants();
+}, []);
 
   const handleTenantChange = (id) => {
     setTenantId(id);
+    setMonth(""); // Reset month when tenant changes
+    setRentStatus(null);
     const selected = tenants.find(t => (t._id || t.id) === id);
     if (selected) {
       setRoomNumber(selected.roomNumber || selected.room_number || "");
-      setAmount(String(selected.rent || selected.monthlyRent || 0));
+      const stayType = selected.stayType || selected.stay_type || selected.rentType || selected.rent_type || "monthly";
+      if (stayType.toLowerCase() === "daily") {
+        setMonthlyRent(selected.rent || selected.dailyRent || selected.rentPerBed || 0);
+        setAmount(String(selected.rent || selected.dailyRent || selected.rentPerBed || 0));
+      } else {
+        setMonthlyRent(selected.rent || selected.monthlyRent || 0);
+        setAmount(String(selected.rent || selected.monthlyRent || 0));
+      }
+    }
+  };
+
+  const handleMonthChange = (m) => {
+    setMonth(m);
+    setRentStatus(null);
+    if (tenantId && m) {
+      checkRentStatus(tenantId, m);
     }
   };
 
   /* ---------------- SAVE PAYMENT ---------------- */
 
   const handleSavePayment = async () => {
-    if (!tenantId) return Alert.alert("Select Tenant");
-    if (!amount) return Alert.alert("Enter amount");
-    if (!month) return Alert.alert("Select month");
+    if (!tenantId) return Alert.alert("Error", "Select Tenant");
+    if (!amount) return Alert.alert("Error", "Enter amount");
+    if (!month) return Alert.alert("Error", "Select month");
+
+    const enteredAmount = parseFloat(amount);
+    
+    // Check if rent is already fully paid
+    if (rentStatus?.isFullyPaid) {
+      return Alert.alert("Payment Not Allowed", "This tenant has already paid the full rent for this month.");
+    }
+
+    // Warn if entering more than pending amount
+    if (rentStatus && enteredAmount > rentStatus.pendingAmount) {
+      return Alert.alert(
+        "Amount Exceeds Pending",
+        `Maximum pending amount is ₹${rentStatus.pendingAmount}. Please enter a valid amount.`
+      );
+    }
 
     try {
       setLoading(true);
       
       const paymentData = {
         tenantId: tenantId,
-        amount: parseFloat(amount),
+        amount: enteredAmount,
         month: parseInt(month),
         year: new Date().getFullYear(),
         mode: mode || "Cash",
@@ -150,13 +256,16 @@ export default function AddPaymentScreen({ route, navigation }) {
             dropdownIconColor={'black'}
           >
             <Picker.Item label="Choose a tenant" value="" />
-            {tenants.map((t) => (
-              <Picker.Item
-                key={t._id || t.id}
-                label={`${t.name || t.tenantName} (Room ${t.roomNumber || t.room_number || "—"})`}
-                value={t._id || t.id}
-              />
-            ))}
+            {tenants.map((t) => {
+              const stayType = t.stayType || t.stay_type || t.rentType || t.rent_type || "monthly";
+              return (
+                <Picker.Item
+                  key={t._id || t.id}
+                  label={`${t.name || t.tenantName} (Room ${t.roomNumber || t.room_number || "—"}) - ${stayType.charAt(0).toUpperCase() + stayType.slice(1)}`}
+                  value={t._id || t.id}
+                />
+              );
+            })}
           </Picker>
         </View>
 
@@ -192,25 +301,53 @@ export default function AddPaymentScreen({ route, navigation }) {
         <View style={styles.dropdown}>
           <Picker
             selectedValue={month}
-            onValueChange={(value) => setMonth(value)}
+            onValueChange={(value) => handleMonthChange(value)}
             style={{ color: 'black' }}
             dropdownIconColor={'black'}
+            enabled={!!tenantId}
           >
-            <Picker.Item label="Select month" value="" />
-            <Picker.Item label="1 (Jan)" value="1" />
-            <Picker.Item label="2 (Feb)" value="2" />
-            <Picker.Item label="3 (Mar)" value="3" />
-            <Picker.Item label="4 (Apr)" value="4" />
-            <Picker.Item label="5 (May)" value="5" />
-            <Picker.Item label="6 (Jun)" value="6" />
-            <Picker.Item label="7 (Jul)" value="7" />
-            <Picker.Item label="8 (Aug)" value="8" />
-            <Picker.Item label="9 (Sep)" value="9" />
-            <Picker.Item label="10 (Oct)" value="10" />
-            <Picker.Item label="11 (Nov)" value="11" />
-            <Picker.Item label="12 (Dec)" value="12" />
+            <Picker.Item label={tenantId ? "Select month" : "Select tenant first"} value="" />
+            <Picker.Item label="January" value="1" />
+            <Picker.Item label="February" value="2" />
+            <Picker.Item label="March" value="3" />
+            <Picker.Item label="April" value="4" />
+            <Picker.Item label="May" value="5" />
+            <Picker.Item label="June" value="6" />
+            <Picker.Item label="July" value="7" />
+            <Picker.Item label="August" value="8" />
+            <Picker.Item label="September" value="9" />
+            <Picker.Item label="October" value="10" />
+            <Picker.Item label="November" value="11" />
+            <Picker.Item label="December" value="12" />
           </Picker>
         </View>
+
+        {/* Rent Status Card */}
+        {checkingStatus && (
+          <View style={styles.statusCard}>
+            <ActivityIndicator size="small" color="#1a1a4e" />
+            <Text style={styles.statusText}>Checking payment status...</Text>
+          </View>
+        )}
+
+        {rentStatus && !checkingStatus && (
+          <View style={[styles.statusCard, rentStatus.isFullyPaid ? styles.statusPaid : styles.statusPending]}>
+            <Text style={styles.statusTitle}>
+              {rentStatus.isFullyPaid ? "✓ Rent Fully Paid" : "⚠️ Pending Rent"}
+            </Text>
+            <Text style={styles.statusDetail}>
+              Monthly Rent: ₹{rentStatus.monthlyRent}
+            </Text>
+            <Text style={styles.statusDetail}>
+              Already Paid: ₹{rentStatus.totalPaid}
+            </Text>
+            {!rentStatus.isFullyPaid && (
+              <Text style={[styles.statusDetail, styles.pendingAmount]}>
+                Pending: ₹{rentStatus.pendingAmount}
+              </Text>
+            )}
+          </View>
+        )}
 
         {/* Summary */}
         <View style={styles.summaryCard}>
@@ -228,8 +365,10 @@ export default function AddPaymentScreen({ route, navigation }) {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.confirmBtn} onPress={handleSavePayment}>
-          <Text style={styles.confirmText}>Confirm Payment</Text>
+        <TouchableOpacity onPress={handleSavePayment}>
+          <LinearGradient colors={PRIMARY_GRADIENT} style={styles.confirmBtn}>
+            <Text style={styles.confirmText}>Confirm Payment</Text>
+          </LinearGradient>
         </TouchableOpacity>
 
       </ScrollView>
@@ -282,4 +421,40 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   confirmText: { color: "#fff", fontWeight: "600" },
+  statusCard: {
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  statusPaid: {
+    backgroundColor: "#D1FAE5",
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+  },
+  statusPending: {
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  statusTitle: {
+    fontWeight: "700",
+    fontSize: 14,
+    marginBottom: 4,
+  },
+  statusDetail: {
+    fontSize: 12,
+    color: "#374151",
+  },
+  pendingAmount: {
+    fontWeight: "700",
+    color: "#D97706",
+    marginTop: 4,
+  },
+  statusText: {
+    fontSize: 12,
+    color: "#6B7280",
+  },
 });

@@ -79,20 +79,25 @@ export default function ExpensesScreen({ navigation }) {
       setLoading(true);
       const pgId = await getPgId();
       if (!pgId) {
+        setExpenses([]);
         setLoading(false);
         return;
       }
 
       const res = await API.get(`/expenses?pgId=${pgId}&month=${selectedMonth}`);
+      console.log("Expenses response:", JSON.stringify(res)?.slice(0, 500));
+      
       let expensesData = [];
-      if (res && res.data && Array.isArray(res.data.data)) {
-        expensesData = res.data;
-      } else if (res && res.data && res.data.data && Array.isArray(res.data.data)) {
+      
+      if (res?.data?.success && Array.isArray(res.data.data)) {
         expensesData = res.data.data;
-      } else if (res && Array.isArray(res)) {
+      } else if (res?.data && Array.isArray(res.data)) {
+        expensesData = res.data;
+      } else if (Array.isArray(res)) {
         expensesData = res;
       }
-      setExpenses(expensesData);
+      
+      setExpenses(expensesData || []);
     } catch (e) {
       console.log("Error loading expenses:", e);
       setExpenses([]);

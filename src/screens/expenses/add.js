@@ -165,15 +165,8 @@ export default function AddExpenseScreen({ navigation }) {
 
         />
 
-        {/* Save Button */}
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={handleSaveExpense}
-        >
-          <LinearGradient
-            colors={PRIMARY_GRADIENT}
-            style={styles.saveBtn}
-          >
+        <TouchableOpacity activeOpacity={0.9} onPress={handleSaveExpense}>
+          <LinearGradient colors={PRIMARY_GRADIENT} style={styles.saveBtn}>
             <Text style={styles.saveText}>Save Expense</Text>
           </LinearGradient>
         </TouchableOpacity>

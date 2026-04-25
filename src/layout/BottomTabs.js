@@ -25,7 +25,7 @@ export default function BottomBar({ active, onChange }) {
               style={styles.tab}
               onPress={() => {
                 navigation.navigate(tab.navigate);
-                onChange(tab.key);
+                onChange?.(tab.key);
               }}
             >
               <View style={[styles.iconBox, isActive && styles.activeIconBox]}>
