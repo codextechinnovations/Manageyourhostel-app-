@@ -47,12 +47,30 @@ export default function LoginScreen({ navigation }) {
 
       // ✅ store tokens properly
       await setTokens(accessToken, refreshToken);
+console.log(res);
+       
 
       
 
-      // ✅ store user data
-      await AsyncStorage.setItem("owner", JSON.stringify(owner));
-      await AsyncStorage.setItem("pgs", JSON.stringify(pgs));
+       // ✅ store user data
+       await AsyncStorage.setItem("owner", JSON.stringify(owner));
+       
+       // Store only essential PG fields (skip large images array to avoid AsyncStorage limit)
+       const minimalPgs = pgs.map(pg => ({
+         _id: pg._id,
+         name: pg.name,
+         address: pg.address,
+         city: pg.city,
+         area: pg.area,
+         type: pg.type,
+         qrCode: pg.qrCode,
+         checkin_url: pg.checkin_url,
+         isVerified: pg.isVerified,
+         totalRooms: pg.totalRooms,
+         longTermRent: pg.longTermRent,
+         shortTermRent: pg.shortTermRent
+       }));
+       await AsyncStorage.setItem("pgs", JSON.stringify(minimalPgs));
 
       // ✅ store default pg
       if (pgs?.length > 0) {

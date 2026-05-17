@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "896504382102",
-    "project_id": "manageyourpg",
-    "storage_bucket": "manageyourpg.firebasestorage.app"
+    "project_number": "1040407360185",
+    "project_id": "manageyourpg-6f224",
+    "storage_bucket": "manageyourpg-6f224.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:896504382102:android:5c7e29a64f419bc0c338b7",
+        "mobilesdk_app_id": "1:1040407360185:android:5177624cffe457def62168",
         "android_client_info": {
-          "package_name": "com.chandu_k_yadav.mypg"
+          "package_name": "com.manageyourpg.getyourstay"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBH1v3_tWH1Gkfa00z2ZOQpsJXFERDQF8o"
+          "current_key": "AIzaSyCWj3_6igjTMaBQxiVl8WtbVI6c5BExeuA"
         }
       ],
       "services": {

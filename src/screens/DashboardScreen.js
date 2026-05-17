@@ -48,7 +48,7 @@ export default function DashboardScreen({ navigation }) {
 
   const handleTabChange = (tab) => { setActiveTab(tab); navigation.navigate(tab); };
 
-  useEffect(() => { registerForPushNotificationsAsync(); }, []);
+useEffect(() => { registerForPushNotificationsAsync(); }, []);
   useFocusEffect(useCallback(() => { loadPG(); loadDashboardData(); }, [drawerOpen]));
 
   const loadPG = async () => {
@@ -57,9 +57,36 @@ export default function DashboardScreen({ navigation }) {
       const selectedId  = await AsyncStorage.getItem("pg_id");
       if (!storedPGs) return;
       const parsed  = JSON.parse(storedPGs);
-      const sel     = parsed.find((p) => p._id === selectedId);
+      const sel     = parsed.find((p) => p._id === selectedId) || parsed[0];
       setSelectedPG(sel || parsed[0]);
-    } catch (e) { console.log("loadPG error:", e); }
+    } catch (e) { 
+      try {
+        await AsyncStorage.removeItem("pgs");
+      } catch (err) {}
+      console.log("loadPG error:", e); 
+    }
+  };
+
+  const sendBulkReminders = async () => {
+    Alert.alert(
+      "Send Payment Reminders",
+      "Send payment reminder to all tenants with pending payments?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Send",
+          onPress: async () => {
+            try {
+              const pgId = await getPgId();
+              const res = await API.post("/payment/reminder-bulk", { pgId });
+              Alert.alert("Success", res.data?.message || "Reminders sent");
+            } catch (e) {
+              Alert.alert("Error", e.response?.data?.message || "Failed to send reminders");
+            }
+          },
+        },
+      ]
+    );
   };
 
   const loadDashboardData = async () => {
@@ -247,6 +274,7 @@ const fmt = (n) => {
           <QACard icon="card-outline"       label={t("addPayment")} color="#10B981" bg="#F0FDF4" onPress={() => navigation.navigate("AddPayment")} />
           <QACard icon="receipt-outline"    label={t("addExpense")}  color="#EF4444" bg="#FFF5F5" onPress={() => navigation.navigate("AddExpenses")} />
           <QACard icon="bar-chart-outline"  label={t("reports")}      color="#8B5CF6" bg="#F5F3FF" onPress={() => navigation.navigate("Reports")} />
+          <QACard icon="notifications-outline" label="Send Reminders" color="#F59E0B" bg="#FEF3C7" onPress={sendBulkReminders} />
         </View>
 
         {/* ══════════ OVERVIEW ══════════ */}

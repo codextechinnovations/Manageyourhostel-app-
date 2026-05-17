@@ -48,7 +48,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         const availableRooms = roomData.filter((room) => {
           const occupied = room.occupiedBeds || room.occupied_beds || 0;
           const capacity = room.capacity || 1;
-          return occupied < capacity;
+          return room.isAvailable !== false && occupied < capacity;
         });
         setRooms(availableRooms);
       } catch (err) {

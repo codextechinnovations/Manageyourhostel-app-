@@ -47,8 +47,6 @@ export default function Header({
     };
 
     fetchPendingCount();
-    const interval = setInterval(fetchPendingCount, 30000);
-    return () => clearInterval(interval);
   }, [ownerId]);
 
   return (

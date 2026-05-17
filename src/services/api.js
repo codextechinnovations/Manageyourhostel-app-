@@ -100,6 +100,13 @@ API.interceptors.response.use(
     }
 
     // 🔥 GLOBAL ERROR HANDLER
+    if (
+      error.code === "ECONNABORTED" ||
+      error.message === "Network Error" ||
+      !error.response
+    ) {
+      return Promise.reject(error);
+    }
     const message =
       error.response?.data?.message || "Something went wrong";
 

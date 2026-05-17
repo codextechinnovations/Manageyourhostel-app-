@@ -37,6 +37,7 @@ export default function AddTenantScreen({ navigation }) {
   const [checkoutTime, setCheckoutTime] = useState("");
   const [stayMonths, setStayMonths] = useState("1");
   const [idProof, setIdProof] = useState(null);
+  const [passportPhoto, setPassportPhoto] = useState(null);
 
   const [rooms, setRooms] = useState([]);
   const [selectedRoom, setSelectedRoom] = useState(null);
@@ -82,7 +83,7 @@ export default function AddTenantScreen({ navigation }) {
         }
 
         const availableRooms = allRooms.filter(
-          (r) => (r.occupiedBeds || 0) < (r.capacity || 0)
+          (r) => r.isAvailable !== false && (r.occupiedBeds || 0) < (r.capacity || 0)
         );
 
         setRooms(availableRooms);
@@ -139,6 +140,41 @@ export default function AddTenantScreen({ navigation }) {
     Alert.alert("Upload ID Proof", "Choose an option", [
       { text: "Camera", onPress: openCamera },
       { text: "Gallery", onPress: openGallery },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
+  const openCameraPassport = async () => {
+    const granted = await requestPermissions();
+    if (!granted) return;
+
+    const result = await ImagePicker.launchCameraAsync({
+      quality: 0.7,
+    });
+
+    if (!result.canceled) {
+      setPassportPhoto(result.assets[0].uri);
+    }
+  };
+
+  const openGalleryPassport = async () => {
+    const granted = await requestPermissions();
+    if (!granted) return;
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+    });
+
+    if (!result.canceled) {
+      setPassportPhoto(result.assets[0].uri);
+    }
+  };
+
+  const showPassportOptions = () => {
+    Alert.alert("Upload Passport Photo", "Choose an option", [
+      { text: "Camera", onPress: openCameraPassport },
+      { text: "Gallery", onPress: openGalleryPassport },
       { text: "Cancel", style: "cancel" },
     ]);
   };
@@ -247,6 +283,11 @@ export default function AddTenantScreen({ navigation }) {
         uploadedIdProofUrl = await uploadImageToImgBB(idProof);
       }
 
+      let uploadedUserPhotoUrl = null;
+      if (passportPhoto) {
+        uploadedUserPhotoUrl = await uploadImageToImgBB(passportPhoto);
+      }
+
       const tenantData = {
         pgId,
         name: name.trim(),
@@ -259,6 +300,7 @@ export default function AddTenantScreen({ navigation }) {
         occupation: occupation.trim(),
         occupationAddress: occupationAddress.trim(),
         aadharCardPhoto: uploadedIdProofUrl,
+        userPhoto: uploadedUserPhotoUrl,
         roomId: selectedRoom._id || selectedRoom.id,
         bedNumber: 1,
         monthlyRent: parseFloat(rent),
@@ -440,6 +482,31 @@ export default function AddTenantScreen({ navigation }) {
           )}
           {errors.idProof && (
             <Text style={styles.errorText}>{errors.idProof}</Text>
+          )}
+        </TouchableOpacity>
+        {/* Passport Size Photo */}
+        <Text style={styles.sectionTitle}>Passport Size Photo</Text>
+
+        <TouchableOpacity style={[
+          styles.uploadBox,
+        ]} onPress={showPassportOptions}>
+          {passportPhoto ? (
+            <>
+              <Image source={{ uri: passportPhoto }} style={styles.previewImage} />
+              <Text style={styles.uploadTitle}>
+                Change Photo
+              </Text>
+            </>
+          ) : (
+            <>
+              <Ionicons name="person-outline" size={28} color="#9CA3AF" />
+              <Text style={styles.uploadTitle}>
+                Upload Passport Photo
+              </Text>
+              <Text style={styles.uploadSub}>
+                Tap to capture or select from gallery
+              </Text>
+            </>
           )}
         </TouchableOpacity>
         <Text style={styles.sectionTitle}>Occupation Details</Text>

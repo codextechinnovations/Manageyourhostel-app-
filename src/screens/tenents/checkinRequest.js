@@ -81,10 +81,10 @@ const CheckinRequest = () => {
                     roomData = res.data;
                 }
             }
-            const availableRooms = roomData.filter((room) => {
-                const occupied = room.occupiedBeds || room.occupied_beds || 0;
-                const capacity = room.capacity || 1;
-                return occupied < capacity;
+const availableRooms = roomData.filter((room) => {
+              const occupied = room.occupiedBeds || room.occupied_beds || 0;
+              const capacity = room.capacity || 1;
+              return room.isAvailable !== false && occupied < capacity;
             });
             setRooms(availableRooms);
         } catch (err) {

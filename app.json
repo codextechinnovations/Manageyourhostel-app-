@@ -1,6 +1,6 @@
 {
   "expo": {
-   "name": "PG Hub",
+    "name": "PG Hub",
     "slug": "mypghubx",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,30 +15,13 @@
     "ios": {
       "supportsTablet": true
     },
-    "scheme": "myapp",
     "android": {
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "data": [
-            {
-              "scheme": "myapp",
-              "host": "*"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        }
-      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "googleServicesFile": "./google-services.json",
-      "package": "com.chandu_k_yadav.mypghubx"
+      "package": "com.manageyourpg.getyourstay"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -50,16 +33,7 @@
     },
     "owner": "chandu_k_yadav",
     "plugins": [
-      "expo-sqlite",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/icon.png",
-          "color": "#ffffff"
-        }
-      ],
-      "expo-font",
-      "expo-web-browser"
+      "expo-sqlite"
     ]
   }
 }

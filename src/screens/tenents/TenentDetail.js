@@ -16,6 +16,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
+import { getPgId } from "../../helper/pgHelper";
 
 export default function TenantDetailsScreen({ route, navigation }) {
   const styles = StyleSheet.create({
@@ -357,6 +358,14 @@ export default function TenantDetailsScreen({ route, navigation }) {
       borderRadius: 12,
       resizeMode: "contain",
     },
+
+    /* Room Change Modal */
+    modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+    roomModal: { backgroundColor: '#fff', borderRadius: 16, padding: 20 },
+    modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16, color: '#1a1a4e' },
+    roomOption: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 10 },
+    roomOptionSelected: { borderColor: '#1a1a4e', backgroundColor: '#eef2ff' },
+    modalBtn: { padding: 14, borderRadius: 10 },
   });
   const infoItem = (icon, label, value) => (
   <View style={styles.infoRow} key={label}>
@@ -375,6 +384,10 @@ export default function TenantDetailsScreen({ route, navigation }) {
   const [latestPayment, setLatestPayment] = useState(null);
   const [showImage, setShowImage] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [showRoomModal, setShowRoomModal] = useState(false);
+  const [availableRooms, setAvailableRooms] = useState([]);
+  const [selectedNewRoom, setSelectedNewRoom] = useState(null);
+  const [changingRoom, setChangingRoom] = useState(false);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -543,6 +556,69 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
   const noticeTenant = () => updateStatus("notice");
   const noticePeriod = () => updateStatus("notice_period");
+
+const loadAvailableRooms = async () => {
+    try {
+      const pgId = await getPgId();
+      if (!pgId) return;
+      const res = await API.get(`/rooms?pgId=${pgId}`);
+      let allRooms = res?.data?.data || res?.data || [];
+      const available = allRooms.filter(
+        (r) => r.isAvailable !== false && (r.occupiedBeds || 0) < (r.capacity || 0)
+      );
+      setAvailableRooms(available);
+    } catch (e) {
+      console.log("Load rooms error:", e);
+    }
+  };
+
+  const openRoomChange = () => {
+    loadAvailableRooms();
+    setShowRoomModal(true);
+  };
+
+  const changeRoom = async () => {
+    if (!selectedNewRoom) {
+      Alert.alert("Error", "Please select a room");
+      return;
+    }
+    setChangingRoom(true);
+    try {
+      await API.put(`/tenants/${id}`, {
+        roomId: selectedNewRoom._id || selectedNewRoom.id,
+        roomNumber: selectedNewRoom.roomNumber || selectedNewRoom.room_number,
+        pgId: selectedNewRoom.pgId || selectedNewRoom.pg_id,
+      });
+      Alert.alert("Success", "Room changed successfully");
+      setShowRoomModal(false);
+      loadTenantDetails();
+    } catch (e) {
+      Alert.alert("Error", "Failed to change room");
+    } finally {
+      setChangingRoom(false);
+    }
+  };
+
+  const sendReminder = async () => {
+    Alert.alert(
+      "Send Payment Reminder",
+      `Send payment reminder to ${tenant.name || tenant.tenantName} for ₹${tenant.rent || tenant.monthlyRent || 0}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Send",
+          onPress: async () => {
+            try {
+              await API.post("/payments/reminder", { tenantId: id });
+              Alert.alert("Success", "Reminder sent successfully");
+            } catch (e) {
+              Alert.alert("Error", "Failed to send reminder");
+            }
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <AppLayout
@@ -774,7 +850,6 @@ export default function TenantDetailsScreen({ route, navigation }) {
           )}
         </View>
 
-        {/* Add Payment */}
         {tenantStatus !== "left" && (
           <TouchableOpacity
             style={styles.primaryBtn}
@@ -784,6 +859,31 @@ export default function TenantDetailsScreen({ route, navigation }) {
           >
             <Text style={styles.primaryText}>
               Add Payment
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Change Room */}
+        {tenantStatus !== "left" && (
+          <TouchableOpacity
+            style={styles.noticeButton}
+            onPress={openRoomChange}
+          >
+            <Text style={styles.noticeCaller}>
+              Change Room
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Send Reminder */}
+        {tenantStatus !== "left" && (
+          <TouchableOpacity
+            style={styles.dangerBtn}
+            onPress={sendReminder}
+          >
+            <Ionicons name="notifications-outline" size={18} color="red" />
+            <Text style={styles.dangerText}>
+              Send Reminder
             </Text>
           </TouchableOpacity>
         )}
@@ -869,6 +969,60 @@ export default function TenantDetailsScreen({ route, navigation }) {
             style={styles.fullImage}
           />
         </TouchableOpacity>
+      </Modal>
+
+      {/* Room Change Modal */}
+      <Modal visible={showRoomModal} transparent animationType="slide">
+        <View style={styles.modalBg}>
+          <View style={styles.roomModal}>
+            <Text style={styles.modalTitle}>Change Room</Text>
+            
+            {availableRooms.length === 0 ? (
+              <Text style={{ color: '#666', textAlign: 'center', marginVertical: 20 }}>
+                No rooms available
+              </Text>
+            ) : (
+              availableRooms.map((r) => (
+                <TouchableOpacity
+                  key={r._id || r.id}
+                  style={[
+                    styles.roomOption,
+                    selectedNewRoom?._id === r._id && styles.roomOptionSelected
+                  ]}
+                  onPress={() => setSelectedNewRoom(r)}
+                >
+                  <View>
+                    <Text style={{ fontWeight: '600' }}>
+                      Room {r.roomNumber || r.room_number}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#666' }}>
+                      {r.capacity} beds • {r.type}
+                    </Text>
+                  </View>
+                  {(r.occupiedBeds || 0)}/{r.capacity}
+                </TouchableOpacity>
+              ))
+            )}
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+              <TouchableOpacity
+                style={[styles.modalBtn, { flex: 1, backgroundColor: '#f3f4f6' }]}
+                onPress={() => setShowRoomModal(false)}
+              >
+                <Text style={{ textAlign: 'center' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, { flex: 1, backgroundColor: '#1a1a4e' }]}
+                onPress={changeRoom}
+                disabled={changingRoom}
+              >
+                <Text style={{ color: '#fff', textAlign: 'center' }}>
+                  {changingRoom ? 'Saving...' : 'Save'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </AppLayout>
   );
