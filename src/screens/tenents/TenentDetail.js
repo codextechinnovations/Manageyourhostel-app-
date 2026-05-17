@@ -690,9 +690,9 @@ const loadAvailableRooms = async () => {
             </View>
 
             <View>
-              <Text style={styles.labelLight}>Deposit</Text>
+              <Text style={styles.labelLight}>Advance</Text>
               <Text style={styles.amount}>
-                ₹{tenant.deposit || 0}
+                ₹{tenant.advanceAmount || tenant.securityDeposit || tenant.deposit || 0}
               </Text>
             </View>
           </View>
