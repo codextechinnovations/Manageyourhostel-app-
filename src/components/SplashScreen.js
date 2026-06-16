@@ -9,7 +9,7 @@ const HTML_CONTENT = `
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>MY PG – Splash Screen</title>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -17,13 +17,13 @@ const HTML_CONTENT = `
 
   body {
     min-height: 100vh;
-    background: linear-gradient(135deg, #0f0f2a 0%, #1a1a4e 25%, #1e2a6e 50%, #1a3a5c 75%, #0f1f3a 100%);
+    background: linear-gradient(135deg, #0f0f2a 0%, #1a1a4e 25%, #0f1641 50%, #0e263f 75%, #0e2141 100%);
     background-size: 400% 400%;
     animation: gradientShift 12s ease infinite;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Lato', sans-serif;
     overflow: hidden;
     position: relative;
   }
@@ -239,7 +239,7 @@ const HTML_CONTENT = `
 
   /* Premium tagline */
   .tagline {
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Lato', sans-serif;
     font-size: 2.3vmin;
     font-weight: 300;
     letter-spacing: 0.8vmin;
@@ -339,20 +339,9 @@ const HTML_CONTENT = `
 
 <div class="noise"></div>
 <div class="grid"></div>
-<div class="orb orb1"></div>
-<div class="orb orb2"></div>
-<div class="orb orb3"></div>
-<div class="orb orb4"></div>
 
-<!-- Sparkle particles -->
-<div class="sparkle" style="top:15%;left:20%;animation-delay:0s"></div>
-<div class="sparkle" style="top:25%;right:25%;animation-delay:0.8s"></div>
-<div class="sparkle" style="top:60%;left:15%;animation-delay:1.6s"></div>
-<div class="sparkle" style="top:70%;right:20%;animation-delay:2.4s"></div>
-<div class="sparkle" style="top:40%;left:50%;animation-delay:0.4s"></div>
-<div class="sparkle" style="top:35%;right:35%;animation-delay:1.2s"></div>
-<div class="sparkle" style="top:80%;left:40%;animation-delay:2s"></div>
-<div class="sparkle" style="top:10%;right:40%;animation-delay:2.8s"></div>
+
+
 
 <div class="splash">
 

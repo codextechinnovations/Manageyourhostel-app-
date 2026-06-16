@@ -1,6 +1,11 @@
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import API from "../services/api";
+
+const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
 
 export async function registerForPushNotificationsAsync() {
   let token;
@@ -18,15 +23,54 @@ export async function registerForPushNotificationsAsync() {
     }
 
     if (finalStatus !== "granted") {
-      alert("Permission not granted!");
-      return;
+      console.log("Push notification permission not granted");
+      return null;
     }
 
     token = (await Notifications.getExpoPushTokenAsync()).data;
     console.log("EXPO TOKEN:", token);
+
+    // Register token with backend so admin can send push notifications
+    await syncPushTokenWithBackend(token);
   } else {
-    alert("Use real device for notifications");
+    console.log("Use real device for push notifications");
   }
 
   return token;
+}
+
+async function syncPushTokenWithBackend(token) {
+  try {
+    const ownerString = await AsyncStorage.getItem("owner");
+    if (!ownerString) return;
+
+    const owner = JSON.parse(ownerString);
+    if (!owner?._id) return;
+
+    await API.post("/notifications/push-token", {
+      userId: owner._id,
+      userType: "owner",
+      token,
+      platform: PLATFORM,
+    });
+    console.log("Push token synced with backend");
+  } catch (err) {
+    console.error("Failed to sync push token:", err?.response?.data || err.message);
+  }
+}
+
+export async function unregisterPushToken(token) {
+  try {
+    const ownerString = await AsyncStorage.getItem("owner");
+    if (!ownerString) return;
+
+    const owner = JSON.parse(ownerString);
+    if (!owner?._id) return;
+
+    await API.delete("/notifications/push-token", {
+      data: { userId: owner._id, token },
+    });
+  } catch (err) {
+    console.error("Failed to unregister push token:", err?.response?.data || err.message);
+  }
 }

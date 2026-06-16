@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: " https://api.manageyourpg.com/api",
+  baseURL: " https://impulsive-bert-beardlike.ngrok-free.dev/api",
   timeout: 10000,
   headers: {
     "Content-Type": "application/json",
@@ -27,7 +27,19 @@ API.interceptors.request.use(
 API.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    console.log("API Error:", error.response?.data || error.message);
+    const code = error.response?.data?.code;
+    if (error.response?.status === 401 && code === "SUBSCRIPTION_REQUIRED") {
+      const subscriptionError = new Error("SUBSCRIPTION_REQUIRED");
+      subscriptionError.subscriptionHandled = true;
+      subscriptionError.subscription = error.response.data.subscription;
+      return Promise.reject(subscriptionError);
+    }
+    if (error.response?.status === 403 && code === "SUBSCRIPTION_REQUIRED") {
+      const subscriptionError = new Error("SUBSCRIPTION_REQUIRED");
+      subscriptionError.subscriptionHandled = true;
+      subscriptionError.subscription = error.response.data.subscription;
+      return Promise.reject(subscriptionError);
+    }
     return Promise.reject(error);
   }
 );

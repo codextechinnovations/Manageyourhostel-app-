@@ -7,74 +7,191 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Dimensions,
+  Text,
+  Modal,
+  Linking,
+  Pressable,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import I18nText from "../components/I18nText";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  FadeInDown,
+} from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import API from "../api/axios"; // axios instance
+import API from "../api/axios";
 import { setTokens, getAccessToken } from "../services/tokenService";
 import Toast from "react-native-toast-message";
 import { PRIMARY_GRADIENT } from "../helper/color";
+import { fonts } from "../helper/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-export default function LoginScreen({ navigation }) {
+import { getSubscriptionStatus } from "../services/subscriptionApi";
 
-  const [email, setEmail] = useState("");
+const { width } = Dimensions.get("window");
+
+function WaveBottom() {
+  return (
+    <Svg
+      width={width}
+      height={120}
+      viewBox={`0 0 ${width} 120`}
+      style={{ position: "absolute", bottom: 0 }}
+    >
+      <Path
+        d={`M0,60 Q${width * 0.25},-20 ${width * 0.5},40 Q${width * 0.75},100 ${width},20 L${width},120 L0,120 Z`}
+        fill="rgba(255,255,255,0.08)"
+      />
+      <Path
+        d={`M0,80 Q${width * 0.3},30 ${width * 0.6},70 Q${width * 0.85},100 ${width},50 L${width},120 L0,120 Z`}
+        fill="rgba(255,255,255,0.05)"
+      />
+    </Svg>
+  );
+}
+
+function InputField({ icon, placeholder, value, onChangeText, keyboardType, secureTextEntry, autoCapitalize, rightIcon, onRightPress }) {
+  const focusAnim = useSharedValue(0);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    borderColor: withSpring(focusAnim.value ? "#667eea" : "#e5e7eb", { damping: 15 }),
+  }));
+
+  return (
+    <Animated.View style={[styles.inputWrapper, animatedStyle]}>
+      <Ionicons name={icon} size={18} color="#94a3b8" style={styles.inputIcon} />
+      <TextInput
+        placeholder={placeholder}
+        placeholderTextColor="#94a3b8"
+        style={styles.input}
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        onFocus={() => { focusAnim.value = 1; }}
+        onBlur={() => { focusAnim.value = 0; }}
+      />
+      {rightIcon && (
+        <TouchableOpacity onPress={onRightPress} style={styles.inputRightBtn}>
+          <Ionicons name={rightIcon} size={18} color="#94a3b8" />
+        </TouchableOpacity>
+      )}
+    </Animated.View>
+  );
+}
+
+export default function LoginScreen({ navigation }) {
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false)
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgotVisible, setForgotVisible] = useState(false);
+
+  const openForgotPassword = () => setForgotVisible(true);
+  const closeForgotPassword = () => setForgotVisible(false);
+
+  const handleWhatsapp = async () => {
+    const message = encodeURIComponent(
+      "Hi, I forgot my ManageYourPG password. Please help me reset it."
+    );
+    const url = `https://wa.me/919741821179?text=${message}`;
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        Toast.show({
+          type: "error",
+          text1: "WhatsApp not available",
+          text2: "Please install WhatsApp to contact support.",
+        });
+      }
+    } catch (err) {
+      Toast.show({
+        type: "error",
+        text1: "Unable to open WhatsApp",
+      });
+    }
+  };
 
   useEffect(() => {
     const checkLogin = async () => {
       const token = await getAccessToken();
-
       if (token) {
-        navigation.replace("Dashboard");
+        try {
+          const subscription = await getSubscriptionStatus();
+          if (subscription?.isExpired) {
+            navigation.replace("PlanExpired", { subscription });
+          } else {
+            navigation.replace("Dashboard");
+          }
+        } catch (error) {
+          if (error.response?.data?.code === "SUBSCRIPTION_REQUIRED") {
+            navigation.replace("PlanExpired", {
+              subscription: error.response.data.subscription,
+            });
+          }
+        }
       }
     };
-
     checkLogin();
   }, []);
 
   const handleLogin = async () => {
     try {
       const res = await API.post("/pg-owner/login", {
-       phone : email,
+        phone,
         password,
       });
 
-      // 🔥 IMPORTANT FIX
       const { accessToken, refreshToken, owner, pgs } = res;
 
-      // ✅ store tokens properly
       await setTokens(accessToken, refreshToken);
-console.log(res);
-       
 
-      
+      await AsyncStorage.setItem("owner", JSON.stringify(owner));
 
-       // ✅ store user data
-       await AsyncStorage.setItem("owner", JSON.stringify(owner));
-       
-       // Store only essential PG fields (skip large images array to avoid AsyncStorage limit)
-       const minimalPgs = pgs.map(pg => ({
-         _id: pg._id,
-         name: pg.name,
-         address: pg.address,
-         city: pg.city,
-         area: pg.area,
-         type: pg.type,
-         qrCode: pg.qrCode,
-         checkin_url: pg.checkin_url,
-         isVerified: pg.isVerified,
-         totalRooms: pg.totalRooms,
-         longTermRent: pg.longTermRent,
-         shortTermRent: pg.shortTermRent
-       }));
-       await AsyncStorage.setItem("pgs", JSON.stringify(minimalPgs));
+      const minimalPgs = pgs.map(pg => ({
+        _id: pg._id,
+        name: pg.name,
+        address: pg.address,
+        city: pg.city,
+        area: pg.area,
+        type: pg.type,
+        qrCode: pg.qrCode,
+        logo: pg.logo,
+        checkin_url: pg.checkin_url,
+        isVerified: pg.isVerified,
+        totalRooms: pg.totalRooms,
+        longTermRent: pg.longTermRent,
+        shortTermRent: pg.shortTermRent,
+      }));
+      await AsyncStorage.setItem("pgs", JSON.stringify(minimalPgs));
 
-      // ✅ store default pg
       if (pgs?.length > 0) {
         await AsyncStorage.setItem("pg_id", pgs[0]._id);
+      }
+
+      try {
+        const subscription = await getSubscriptionStatus();
+        if (subscription?.isExpired) {
+          navigation.replace("PlanExpired", { subscription });
+          return;
+        }
+      } catch (subError) {
+        if (subError?.subscriptionHandled) {
+          navigation.replace("PlanExpired", { subscription: subError.subscription });
+          return;
+        }
+        if (subError?.response?.data?.code === "SUBSCRIPTION_REQUIRED") {
+          navigation.replace("PlanExpired", {
+            subscription: subError.response.data.subscription,
+          });
+          return;
+        }
+        throw subError;
       }
 
       Toast.show({
@@ -84,118 +201,163 @@ console.log(res);
       });
 
       navigation.replace("Dashboard");
-
     } catch (error) {
-      console.log("🚀 ~ handleLogin ~ error:", error)
-
-
-      const message =
-        error.response?.data?.message || "Login failed";
-
+      if (error?.subscriptionHandled) {
+        navigation.replace("PlanExpired", { subscription: error.subscription });
+        return;
+      }
+      if (error?.response?.data?.code === "SUBSCRIPTION_REQUIRED") {
+        navigation.replace("PlanExpired", {
+          subscription: error.response.data.subscription,
+        });
+        return;
+      }
+      const message = error.response?.data?.message || "Login failed";
       Toast.show({
         type: "error",
         text1: "Login Failed",
         text2: message,
       });
-
-      console.log("Login error:", message);
     }
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#F8F9FF" }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.container}>
+    <View style={{ flex: 1 }}>
+      <LinearGradient colors={PRIMARY_GRADIENT} style={styles.container}>
+        <WaveBottom />
 
-            {/* Logo */}
-            <View style={styles.logoWrapper}>
-              <Ionicons name="business-outline" size={28} color="#fff" />
-            </View>
-
-            {/* Title */}
-            <I18nText t="welcomeBack" style={styles.title} />
-            <I18nText style={styles.subtitle}>
-              Sign in to manage your property
-            </I18nText>
-
-            {/* Email */}
-            <TextInput
-              placeholder="Phone Number"
-              style={styles.input}
-              value={email}
-              onChangeText={setEmail}
-              placeholderTextColor="black"
-              keyboardType='name-phone-pad'
-            />
-
-            {/* Password */}
-            <View style={styles.passwordWrapper}>
-              <TextInput
-                placeholder="Password"
-                secureTextEntry={showPassword ? false : true}
-                style={styles.passwordInput}
-                value={password}
-                onChangeText={setPassword}
-                placeholderTextColor="black"
-              />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color="#999" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Remember / Forgot */}
-
-
-            {/* Login Button */}
-            <TouchableOpacity style={{ width: '95%' }} onPress={handleLogin} activeOpacity={0.9}>
-              <LinearGradient
-                colors={PRIMARY_GRADIENT}
-                style={styles.button}
+        <SafeAreaView style={{ flex: 1 }}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : "padding"}
+            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+          >
+            <ScrollView
+              contentContainerStyle={{
+                flexGrow: 1,
+                justifyContent: "center",
+                paddingVertical: 24,
+                paddingBottom: 60,
+              }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Animated.View
+                entering={FadeInDown.duration(600).springify()}
+                style={styles.card}
               >
-                <I18nText style={styles.buttonText}>
-                  Sign In
-                </I18nText>
-              </LinearGradient>
+                <View style={styles.logoWrapper}>
+                  <Ionicons name="business-outline" size={28} color="#fff" />
+                </View>
+                <Text style={styles.title}>Welcome Back</Text>
+                <Text style={styles.subtitle}>Sign in to manage your property</Text>
+
+                <InputField
+                  icon="call-outline"
+                  placeholder="Phone Number"
+                  keyboardType="phone-pad"
+                  value={phone}
+                  onChangeText={setPhone}
+                />
+
+                <InputField
+                  icon="lock-closed-outline"
+                  placeholder="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  rightIcon={showPassword ? "eye-off-outline" : "eye-outline"}
+                  onRightPress={() => setShowPassword(!showPassword)}
+                />
+
+                <TouchableOpacity
+                  style={styles.forgotRow}
+                  onPress={openForgotPassword}
+                >
+                  <Text style={styles.forgotText}>Forgot Password?</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={handleLogin}
+                  style={styles.btnOuter}
+                >
+                  <LinearGradient
+                    colors={PRIMARY_GRADIENT}
+                    style={styles.button}
+                  >
+                    <Text style={styles.buttonText}>Sign In</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                <View style={styles.footer}>
+                  <Text style={styles.footerText}>Don't have an account? </Text>
+                  <TouchableOpacity onPress={() => navigation.navigate("Signup")}>
+                    <Text style={styles.footerLink}>Sign Up</Text>
+                  </TouchableOpacity>
+                </View>
+              </Animated.View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </LinearGradient>
+
+      <Modal
+        transparent
+        visible={forgotVisible}
+        animationType="fade"
+        onRequestClose={closeForgotPassword}
+      >
+        <Pressable style={styles.forgotOverlay} onPress={closeForgotPassword}>
+          <Pressable style={styles.forgotCard} onPress={() => {}}>
+            <View style={styles.forgotIconWrap}>
+              <Ionicons name="lock-closed" size={28} color="#fff" />
+            </View>
+            <Text style={styles.forgotTitle}>Forgot Password?</Text>
+            <Text style={styles.forgotSubtitle}>
+              Our team will help you reset your password. Tap below to chat with
+              admin on WhatsApp.
+            </Text>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleWhatsapp}
+              style={styles.whatsappBtn}
+            >
+              <Ionicons name="logo-whatsapp" size={20} color="#fff" />
+              <Text style={styles.whatsappBtnText}>Contact Admin on WhatsApp</Text>
             </TouchableOpacity>
 
-            {/* Divider */}
-
-
-            {/* Social */}
-
-
-            {/* Footer */}
-             <View style={styles.footer}>
-              <I18nText>Don't have an account?</I18nText>
-              <TouchableOpacity onPress={() => navigation.navigate("Signup")}>
-                <I18nText style={styles.link}> Sign Up</I18nText>
-              </TouchableOpacity>
-            </View> 
-
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            <TouchableOpacity
+              onPress={closeForgotPassword}
+              style={styles.forgotClose}
+            >
+              <Text style={styles.forgotCloseText}>Cancel</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: 24,
-    paddingTop: 40,
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center'
   },
-
-  logoWrapper: {
+  card: {
+    backgroundColor: "rgba(255,255,255,0.95)",
+    borderRadius: 24,
+    padding: 28,
+    marginHorizontal: 20,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+   logoWrapper: {
     width: 56,
     height: 56,
     borderRadius: 16,
@@ -205,139 +367,140 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     marginBottom: 20,
   },
-
   title: {
     fontSize: 24,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-
-  subtitle: {
-    textAlign: "center",
-    color: "#777",
-    marginBottom: 30,
-  },
-
-  input: {
-    backgroundColor: "#fff",
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "#E6E6F0",
-    width: '95%'
-  },
-
-  passwordWrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: "#E6E6F0",
-    marginBottom: 14,
-    width: '95%'
-  },
-
-  passwordInput: {
-    width: '95%',
-    paddingVertical: 14,
-    color: 'black'
-  },
-
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 26,
-  },
-
-  rememberRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  checkbox: {
-    width: 16,
-    height: 16,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: "#999",
-    marginRight: 8,
-  },
-
-  rememberText: {
-    fontSize: 12,
-    color: "#555",
-  },
-
-  forgot: {
-    fontSize: 12,
+    fontFamily: fonts.extraBold,
     color: "#1a1a4e",
-    fontWeight: "600",
+    marginBottom: 4,
   },
-
-  button: {
-    padding: 16,
-    borderRadius: 16,
+  subtitle: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: "#6b7280",
+    marginBottom: 24,
+  },
+  inputWrapper: {
+    flexDirection: "row",
     alignItems: "center",
-    width: '100%'
+    borderWidth: 1.5,
+    borderColor: "#e5e7eb",
+    borderRadius: 14,
+    backgroundColor: "#f8fafc",
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    width: "100%",
   },
-
+  inputIcon: {
+    marginRight: 10,
+  },
+  input: {
+    flex: 1,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontFamily: fonts.regular,
+    color: "#111",
+  },
+  inputRightBtn: {
+    padding: 4,
+  },
+  forgotRow: {
+    alignSelf: "flex-end",
+    marginBottom: 18,
+  },
+  forgotText: {
+    fontSize: 13,
+    color: "#667eea",
+    fontFamily: fonts.semiBold,
+  },
+  btnOuter: {
+    alignSelf: "center",
+    width: 280,
+  },
+  button: {
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: "center",
+  },
   buttonText: {
     color: "#fff",
-    fontWeight: "600",
+    fontFamily: fonts.bold,
+    fontSize: 16,
   },
-
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 28,
-  },
-
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#DDD",
-  },
-
-  orText: {
-    marginHorizontal: 10,
-    color: "#999",
-    fontSize: 12,
-  },
-
-  socialRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-
-  socialBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E6E6F0",
-    padding: 14,
-    borderRadius: 14,
-    width: "48%",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#fff",
-  },
-
-  socialText: {
-    fontWeight: "500",
-  },
-
   footer: {
     flexDirection: "row",
-    justifyContent: "center",
-    marginTop: 30,
+    marginTop: 22,
   },
-
-  link: {
-    color: "#1a1a4e",
-    fontWeight: "600",
+  footerText: {
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: "#6b7280",
+  },
+  footerLink: {
+    fontSize: 13,
+    color: "#1e3a8a",
+    fontFamily: fonts.bold,
+  },
+  forgotOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  forgotCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 24,
+    alignItems: "center",
+  },
+  forgotIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#25D366",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  forgotTitle: {
+    fontSize: 19,
+    fontFamily: fonts.bold,
+    color: "#0b1660",
+    marginBottom: 8,
+  },
+  forgotSubtitle: {
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: "#6b7280",
+    textAlign: "center",
+    lineHeight: 19,
+    marginBottom: 20,
+  },
+  whatsappBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#25D366",
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    width: "100%",
+  },
+  whatsappBtnText: {
+    color: "#fff",
+    fontFamily: fonts.bold,
+    fontSize: 15,
+  },
+  forgotClose: {
+    marginTop: 14,
+    paddingVertical: 8,
+  },
+  forgotCloseText: {
+    color: "#6b7280",
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
   },
 });

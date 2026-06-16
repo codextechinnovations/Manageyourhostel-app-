@@ -9,6 +9,7 @@ import { View, StyleSheet } from "react-native";
 import { navigationRef } from "./src/navigation/RootNavigation";
 import { LoaderProvider } from "./src/context/LoaderContext";
 import GlobalLoader from "./src/components/GlobalLoader";
+import { VersionProvider } from "./src/context/VersionContext";
 import { LanguageProvider } from "./src/i18n/LanguageContext";
 import * as Notifications from "expo-notifications";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -28,24 +29,23 @@ const tokenCache = {
 // ✅ FONT IMPORTS
 import {
   useFonts,
-  Poppins_100Thin,
-  Poppins_100Thin_Italic,
-  Poppins_200ExtraLight,
-  Poppins_200ExtraLight_Italic,
-  Poppins_300Light,
-  Poppins_300Light_Italic,
+  Lato_100Thin,
+  Lato_100Thin_Italic,
+  Lato_300Light,
+  Lato_300Light_Italic,
+  Lato_400Regular,
+  Lato_400Regular_Italic,
+  Lato_700Bold,
+  Lato_700Bold_Italic,
+  Lato_900Black,
+  Lato_900Black_Italic,
+} from "@expo-google-fonts/lato";
+import {
   Poppins_400Regular,
-  Poppins_400Regular_Italic,
   Poppins_500Medium,
-  Poppins_500Medium_Italic,
   Poppins_600SemiBold,
-  Poppins_600SemiBold_Italic,
   Poppins_700Bold,
-  Poppins_700Bold_Italic,
   Poppins_800ExtraBold,
-  Poppins_800ExtraBold_Italic,
-  Poppins_900Black,
-  Poppins_900Black_Italic,
 } from "@expo-google-fonts/poppins";
 import AppLoading from "expo-app-loading";
 
@@ -61,24 +61,21 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true);
 
   const [fontsLoaded] = useFonts({
-    Poppins_100Thin,
-    Poppins_100Thin_Italic,
-    Poppins_200ExtraLight,
-    Poppins_200ExtraLight_Italic,
-    Poppins_300Light,
-    Poppins_300Light_Italic,
+    Lato_100Thin,
+    Lato_100Thin_Italic,
+    Lato_300Light,
+    Lato_300Light_Italic,
+    Lato_400Regular,
+    Lato_400Regular_Italic,
+    Lato_700Bold,
+    Lato_700Bold_Italic,
+    Lato_900Black,
+    Lato_900Black_Italic,
     Poppins_400Regular,
-    Poppins_400Regular_Italic,
     Poppins_500Medium,
-    Poppins_500Medium_Italic,
     Poppins_600SemiBold,
-    Poppins_600SemiBold_Italic,
     Poppins_700Bold,
-    Poppins_700Bold_Italic,
     Poppins_800ExtraBold,
-    Poppins_800ExtraBold_Italic,
-    Poppins_900Black,
-    Poppins_900Black_Italic,
   });
 
   if (!fontsLoaded) {
@@ -91,7 +88,12 @@ export default function App() {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0b1660" />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="#0b1660"
+        translucent={false}
+        animated
+      />
       <ClerkProvider
         publishableKey="pk_test_ZW5nYWdpbmctcGlnZW9uLTQzLmNsZXJrLmFjY291bnRzLmRldiQ"
         tokenCache={tokenCache}
@@ -99,21 +101,23 @@ export default function App() {
         <SafeAreaProvider>
           <LanguageProvider>
             <LoaderProvider>
-              <GestureHandlerRootView style={{ flex: 1 }}>
-                {showSplash ? (
-                  <SplashScreen onFinish={handleSplashFinish} />
-                ) : (
-                  <NavigationContainer ref={navigationRef}>
-                    <AuthNavigator />
-                  </NavigationContainer>
-                )}
-              </GestureHandlerRootView>
+              <VersionProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                  {showSplash ? (
+                    <SplashScreen onFinish={handleSplashFinish} />
+                  ) : (
+                    <NavigationContainer ref={navigationRef}>
+                      <AuthNavigator />
+                    </NavigationContainer>
+                  )}
+                </GestureHandlerRootView>
 
-              {/* 🔥 Global Loader */}
-              <GlobalLoader />
+                {/* 🔥 Global Loader */}
+                <GlobalLoader />
 
-              {/* 🔥 Global Toast */}
-              <Toast />
+                {/* 🔥 Global Toast */}
+                <Toast />
+              </VersionProvider>
             </LoaderProvider>
           </LanguageProvider>
         </SafeAreaProvider>

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Alert,
   Modal,
   ActivityIndicator,
+  TextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -18,376 +19,49 @@ import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
 
+const F = {
+  regular: { fontFamily: "Poppins_400Regular" },
+  medium: { fontFamily: "Poppins_500Medium" },
+  semibold: { fontFamily: "Poppins_600SemiBold" },
+  bold: { fontFamily: "Poppins_700Bold" },
+};
+
+const TABS = [
+  { key: "basic", label: "Basic Details" },
+  { key: "profile", label: "Profile Details" },
+  { key: "payment", label: "Payment History" },
+  { key: "activity", label: "Activity Logs" },
+];
+
+const EMPTY = "—";
+
 export default function TenantDetailsScreen({ route, navigation }) {
-  const styles = StyleSheet.create({
-    topCard: {
-      borderRadius: 18,
-      padding: 20,
-      marginBottom: 20,
-    },
-    topRow: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    avatar: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: "rgba(255,255,255,0.2)",
-      justifyContent: "center",
-      alignItems: "center",
-      marginRight: 14,
-    },
-    avatarText: {
-      color: "#fff",
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    name: {
-      color: "#fff",
-      fontWeight: "700",
-      fontSize: 16,
-    },
-    room: {
-      color: "#E0E7FF",
-      fontSize: 12,
-    },
-    activeBadge: {
-      backgroundColor: "#22C55E",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 12,
-      marginBottom: 4,
-    },
-    noticeBadge: {
-      backgroundColor: "#f59e0b",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 12,
-    },
-    vacantBadge: {
-      backgroundColor: "#ef4444",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 12,
-    },
-    paidBadge: {
-      backgroundColor: "#3B82F6",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 12,
-    },
-    badgeText: {
-      color: "#fff",
-      fontSize: 10,
-      fontWeight: "700",
-      letterSpacing: 0.5,
-    },
-    divider: {
-      height: 1,
-      backgroundColor: "rgba(255,255,255,0.3)",
-      marginVertical: 16,
-    },
-    amountRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-    },
-    labelLight: {
-      color: "#E0E7FF",
-      fontSize: 12,
-    },
-    amount: {
-      color: "#fff",
-      fontWeight: "700",
-      fontSize: 16,
-    },
-    card: {
-      backgroundColor: "#fff",
-      padding: 16,
-      borderRadius: 16,
-      marginBottom: 18,
-    },
-    sectionTitle: {
-      fontWeight: "600",
-      marginBottom: 12,
-    },
-    infoRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      marginBottom: 14,
-    },
-    label: {
-      fontSize: 11,
-      color: "#6B7280",
-    },
-    value: {
-      fontWeight: "600",
-      fontSize: 14,
-    },
-
-    /* =========================
-    STAY DETAILS CARD
-    ========================= */
-
-    stayCard: {
-      backgroundColor: "#fff",
-      borderRadius: 16,
-      marginBottom: 18,
-      borderWidth: 1,
-      borderColor: "#f1f5f9",
-      shadowColor: "#0f2744",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 8,
-      elevation: 2,
-      overflow: "hidden",
-    },
-
-    stayHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      marginBottom: 14,
-    },
-
-    stayIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: "linear-gradient(135deg, #f97316, #ea580c)",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-
-    stayTitle: {
-      fontSize: 16,
-      fontWeight: "700",
-      color: "#0f172a",
-    },
-
-    staySub: {
-      fontSize: 12,
-      color: "#64748b",
-      marginTop: 1,
-    },
-
-    stayTypeBadge: {
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 6,
-      gap: 4,
-    },
-
-    stayBadgeDaily: {
-      backgroundColor: "#fff7ed",
-      borderWidth: 1,
-      borderColor: "#fdba74",
-    },
-
-    stayBadgeMonthly: {
-      backgroundColor: "#f0f4ff",
-      borderWidth: 1,
-      borderColor: "#a5b4fc",
-    },
-
-    stayTypeBadgeText: {
-      fontSize: 10,
-      fontWeight: "700",
-      color: "#1e293b",
-      letterSpacing: 0.5,
-    },
-
-    stayGrid: {
-      flexDirection: "row",
-      gap: 12,
-    },
-
-    stayCell: {
-      flex: 1,
-      backgroundColor: "#f8fafc",
-      borderRadius: 12,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: "#e2e8f0",
-    },
-
-    stayCellRight: {
-      backgroundColor: isDaily ? "#fff7ed" : "#f0f4ff",
-      borderColor: isDaily ? "#fdba74" : "#a5b4fc",
-    },
-
-    stayCellIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 8,
-      backgroundColor: isDaily ? "#fff7ed" : "#f0f4ff",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-
-    stayCellIconRight: {
-      backgroundColor: isDaily ? "#fed7aa" : "#c7d2fe",
-    },
-
-    stayCellContent: {
-      flex: 1,
-      marginLeft: 10,
-    },
-
-    stayCellLabel: {
-      fontSize: 11,
-      color: "#94a3b8",
-      fontWeight: "600",
-      textTransform: "uppercase",
-      letterSpacing: 0.4,
-    },
-
-    stayCellValue: {
-      fontSize: 14,
-      color: "#1e293b",
-      fontWeight: 600,
-      marginTop: 2,
-    },
-
-    stayCellValueRight: {
-      color: isDaily ? "#9a3412" : "#1a365d",
-    },
-
-    durationBar: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      backgroundColor: isDaily ? "#fff7ed" : "#f0f4ff",
-      borderWidth: 1,
-      borderColor: isDaily ? "#fdba74" : "#a5b4fc",
-      borderRadius: 10,
-      padding: 10,
-      marginTop: 14,
-    },
-
-    durationText: {
-      fontSize: 13,
-      fontWeight: "600",
-      color: isDaily ? "#9a3412" : "#1a365d",
-    },
-
-    /* =========================
-    OTHER STYLES
-    ========================= */
-
-    paymentBox: {
-      backgroundColor: "#D1FAE5",
-      padding: 16,
-      borderRadius: 14,
-      flexDirection: "row",
-      justifyContent: "space-between",
-    },
-
-    paymentAmount: {
-      fontWeight: "700",
-    },
-
-    paymentDate: {
-      fontSize: 12,
-    },
-
-    successBadge: {
-      backgroundColor: "#86EFAC",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 12,
-    },
-
-    successText: {
-      fontSize: 11,
-    },
-
-    primaryBtn: {
-      backgroundColor: "#1a1a4e",
-      padding: 16,
-      borderRadius: 16,
-      alignItems: "center",
-      marginBottom: 12,
-    },
-
-    primaryText: {
-      color: "#fff",
-      fontWeight: "600",
-    },
-
-    noticeButton: {
-      backgroundColor: "#f6f606",
-      padding: 16,
-      borderRadius: 16,
-      alignItems: "center",
-      flexDirection: "row",
-      justifyContent: "center",
-      marginBottom: 40,
-    },
-
-    noticeCaller: {
-      color: "black",
-      fontWeight: "600",
-    },
-
-    dangerBtn: {
-      backgroundColor: "#FEE2E2",
-      padding: 16,
-      borderRadius: 16,
-      alignItems: "center",
-      flexDirection: "row",
-      justifyContent: "center",
-      marginBottom: 40,
-    },
-
-    dangerText: {
-      color: "red",
-      fontWeight: "600",
-    },
-
-    modalContainer: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.8)",
-      justifyContent: "center",
-      alignItems: "center",
-    },
-
-    fullImage: {
-      width: "90%",
-      height: "70%",
-      borderRadius: 12,
-      resizeMode: "contain",
-    },
-
-    /* Room Change Modal */
-    modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-    roomModal: { backgroundColor: '#fff', borderRadius: 16, padding: 20 },
-    modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16, color: '#1a1a4e' },
-    roomOption: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 10 },
-    roomOptionSelected: { borderColor: '#1a1a4e', backgroundColor: '#eef2ff' },
-    modalBtn: { padding: 14, borderRadius: 10 },
-  });
-  const infoItem = (icon, label, value) => (
-  <View style={styles.infoRow} key={label}>
-    <Ionicons name={icon} size={18} color="#1a1a4e" />
-    <View style={{ marginLeft: 12 }}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
-  </View>
-);
   const { id } = route.params;
 
   const [activeTab, setActiveTab] = useState("Tenants");
+  const [screenTab, setScreenTab] = useState("basic");
   const [tenant, setTenant] = useState(null);
   const [room, setRoom] = useState(null);
   const [latestPayment, setLatestPayment] = useState(null);
-  const [showImage, setShowImage] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+
+  // Edit form state
+  const [form, setForm] = useState({});
+
+  const [showImage, setShowImage] = useState(false);
   const [showRoomModal, setShowRoomModal] = useState(false);
   const [availableRooms, setAvailableRooms] = useState([]);
   const [selectedNewRoom, setSelectedNewRoom] = useState(null);
   const [changingRoom, setChangingRoom] = useState(false);
+  const [expandedSections, setExpandedSections] = useState({
+    bank: true,
+    parent: false,
+    guardian: false,
+    gst: false,
+    other: false,
+  });
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -399,18 +73,14 @@ export default function TenantDetailsScreen({ route, navigation }) {
       setLoading(true);
       const res = await API.get(`/tenants/${id}`);
       let responseData = res;
-      if (res && res.data) {
-        responseData = res.data;
-      }
-      if (responseData && responseData.data) {
-        responseData = responseData.data;
-      }
+      if (res && res.data) responseData = res.data;
+      if (responseData && responseData.data) responseData = responseData.data;
 
-      console.log("Response Data :", responseData);
-
-      setTenant(responseData.tenant || responseData);
+      const t = responseData.tenant || responseData;
+      setTenant(t);
       setRoom(responseData.room || null);
       setLatestPayment(responseData.latestPayment || null);
+      setForm(normalizeForm(t));
     } catch (e) {
       console.log("Error loading tenant details:", e);
     } finally {
@@ -424,15 +94,80 @@ export default function TenantDetailsScreen({ route, navigation }) {
     }, [id])
   );
 
+  const normalizeForm = (t) => ({
+    // Basic
+    name: t.name || t.tenantName || "",
+    phone: t.phone || t.contactnumber || "",
+    email: t.email || "",
+    aadharNumber: t.aadhaar || t.aadharNumber || "",
+    permanentAddress: t.permanent_address || t.permanentAddress || t.address || "",
+    occupation: t.occupation || "",
+    occupationAddress: t.occupation_address || t.occupationAddress || "",
+    // Bank
+    bankAccountNumber: t.bankAccountNumber || "",
+    bankIfscCode: t.bankIfscCode || "",
+    bankUpiId: t.bankUpiId || "",
+    // Parent
+    fatherName: t.fatherName || "",
+    fatherPhone: t.fatherPhone || "",
+    fatherOccupation: t.fatherOccupation || "",
+    motherName: t.motherName || "",
+    motherPhone: t.motherPhone || "",
+    motherOccupation: t.motherOccupation || "",
+    // Guardian
+    guardianName: t.guardianName || "",
+    guardianPhone: t.guardianPhone || "",
+    guardianAddress: t.guardianAddress || "",
+    // GST
+    gstNumber: t.gstNumber || "",
+    panNumber: t.panNumber || "",
+    companyName: t.companyName || "",
+    companyAddress: t.companyAddress || "",
+    businessOwnerName: t.businessOwnerName || "",
+    // Other
+    currentAddress: t.currentAddress || "",
+    nationality: t.nationality || "",
+    motherTongue: t.motherTongue || "",
+    officeInstituteName: t.officeInstituteName || "",
+    govtIdNumber: t.govtIdNumber || "",
+    instituteId: t.instituteId || "",
+    courseBatchName: t.courseBatchName || "",
+    biometricId: t.biometricId || "",
+    vehicleNumber: t.vehicleNumber || "",
+  });
+
+  const updateField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const toggleSection = (key) => {
+    setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      const payload = { ...form };
+      await API.put(`/tenants/${id}`, payload);
+      setIsEditing(false);
+      loadTenantDetails();
+      Alert.alert("Success", screenTab === "basic" ? "Basic details updated" : "Profile details updated");
+    } catch (e) {
+      console.log("Update error:", e);
+      Alert.alert("Error", "Failed to update profile details");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setForm(normalizeForm(tenant));
+    setIsEditing(false);
+  };
+
   if (loading) {
     return (
-      <AppLayout
-        title="Tenant Details"
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        showBack={true}
-        navigation={navigation}
-      >
+      <AppLayout title="Tenant Details" activeTab={activeTab} onTabChange={handleTabChange} showBack={true} navigation={navigation}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator size="large" color="#1a1a4e" />
         </View>
@@ -443,29 +178,15 @@ export default function TenantDetailsScreen({ route, navigation }) {
   if (!tenant) return null;
 
   const rawStatus = tenant.status || tenant.tenantStatus || "active";
-  const tenantStatus = (rawStatus === "notice_period")
-    ? "notice"
-    : (rawStatus === "moved_out")
-      ? "left"
-      : rawStatus;
-
+  const tenantStatus = rawStatus === "notice_period" ? "notice" : rawStatus === "moved_out" ? "left" : rawStatus;
   const paymentStatus = latestPayment ? "Paid" : "Pending";
-
-  /* =========================
-  STAY INFO HELPERS
-  ========================= */
-
   const stayType = tenant.stayType || "monthly";
   const isDaily = stayType === "daily";
 
   const formatDateTime = (dateStr, timeStr) => {
-    if (!dateStr) return "—";
+    if (!dateStr) return EMPTY;
     const d = new Date(dateStr);
-    const dateFormatted = d.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    const dateFormatted = d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
     if (!timeStr) return dateFormatted;
     const [h, m] = timeStr.split(":");
     const hr = parseInt(h);
@@ -473,99 +194,68 @@ export default function TenantDetailsScreen({ route, navigation }) {
   };
 
   const getCheckoutDisplay = () => {
-    if (isDaily && tenant.checkoutDate) {
-      return formatDateTime(tenant.checkoutDate, tenant.checkoutTime);
-    }
+    if (isDaily && tenant.checkoutDate) return formatDateTime(tenant.checkoutDate, tenant.checkoutTime);
     if (!isDaily && tenant.checkinDate && tenant.stayMonths) {
       const ci = new Date(tenant.checkinDate);
       ci.setMonth(ci.getMonth() + (tenant.stayMonths || 1));
-      return ci.toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
+      return ci.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
     }
-    return "—";
+    return EMPTY;
   };
 
   const getStayDurationText = () => {
     if (isDaily && tenant.checkinDate && tenant.checkoutDate) {
-      const days = Math.max(
-        1,
-        Math.ceil(
-          (new Date(tenant.checkoutDate) -
-            new Date(tenant.checkinDate)) /
-          86400000
-        )
-      );
+      const days = Math.max(1, Math.ceil((new Date(tenant.checkoutDate) - new Date(tenant.checkinDate)) / 86400000));
       return `${days} day${days > 1 ? "s" : ""}`;
     }
     if (!isDaily && tenant.stayMonths) {
       const m = tenant.stayMonths || 1;
       return `${m} month${m > 1 ? "s" : ""}`;
     }
-    return "—";
+    return EMPTY;
   };
 
   const vacateTenant = async () => {
-    Alert.alert(
-      "Vacate Tenant",
-      "Are you sure you want to vacate this tenant?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Yes",
-          onPress: async () => {
-            try {
-              await API.patch(`/tenants/${id}/status`, { status: "left" });
-              navigation.goBack();
-            } catch (e) {
-              Alert.alert("Error", "Failed to update tenant status");
-            }
-          },
+    Alert.alert("Vacate Tenant", "Are you sure?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Yes",
+        onPress: async () => {
+          try {
+            await API.patch(`/tenants/${id}/status`, { status: "left" });
+            navigation.goBack();
+          } catch (e) {
+            Alert.alert("Error", "Failed to update tenant status");
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const updateStatus = async (status) => {
-    let label = "";
-    if (status === "active") label = "Mark as Active";
-    if (status === "notice") label = "Mark as Notice Period";
-    if (status === "left") label = "Vacate Tenant";
-
-    Alert.alert(
-      label,
-      "Are you sure?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Yes",
-          onPress: async () => {
-            try {
-              await API.patch(`/tenants/${id}/status`, { status });
-              loadTenantDetails();
-            } catch (e) {
-              Alert.alert("Error", "Failed to update status");
-            }
-          },
+    Alert.alert("Confirm", "Are you sure?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Yes",
+        onPress: async () => {
+          try {
+            await API.patch(`/tenants/${id}/status`, { status });
+            loadTenantDetails();
+          } catch (e) {
+            Alert.alert("Error", "Failed to update status");
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
-  const noticeTenant = () => updateStatus("notice");
-  const noticePeriod = () => updateStatus("notice_period");
-
-const loadAvailableRooms = async () => {
+  const loadAvailableRooms = async () => {
     try {
       const pgId = await getPgId();
       if (!pgId) return;
       const res = await API.get(`/rooms?pgId=${pgId}`);
       let allRooms = res?.data?.data || res?.data || [];
-      const available = allRooms.filter(
-        (r) => r.isAvailable !== false && (r.occupiedBeds || 0) < (r.capacity || 0)
-      );
+      const available = allRooms.filter((r) => r.isAvailable !== false && (r.occupiedBeds || 0) < (r.capacity || 0));
       setAvailableRooms(available);
     } catch (e) {
       console.log("Load rooms error:", e);
@@ -602,7 +292,7 @@ const loadAvailableRooms = async () => {
   const sendReminder = async () => {
     Alert.alert(
       "Send Payment Reminder",
-      `Send payment reminder to ${tenant.name || tenant.tenantName} for ₹${tenant.rent || tenant.monthlyRent || 0}?`,
+      `Send reminder to ${tenant.name || tenant.tenantName} for ₹${tenant.rent || tenant.monthlyRent || 0}?`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -610,7 +300,7 @@ const loadAvailableRooms = async () => {
           onPress: async () => {
             try {
               await API.post("/payments/reminder", { tenantId: id });
-              Alert.alert("Success", "Reminder sent successfully");
+              Alert.alert("Success", "Reminder sent");
             } catch (e) {
               Alert.alert("Error", "Failed to send reminder");
             }
@@ -620,61 +310,222 @@ const loadAvailableRooms = async () => {
     );
   };
 
-  return (
-    <AppLayout
-      title="Tenant Details"
-      activeTab={activeTab}
-      onTabChange={handleTabChange}
-      showBack={true}
-      navigation={navigation}
-    >
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+  /* ─── Renderers ─── */
+
+  const renderProfileTab = () => (
+    <>
+      {isEditing && (
+        <Text style={[styles.editHint, F.regular]}>
+          You are in edit mode. Expand sections and update fields, then tap Save.
+        </Text>
+      )}
+
+      <ExpandableSection
+        title="Bank Details"
+        icon="card-outline"
+        isExpanded={expandedSections.bank}
+        onToggle={() => toggleSection("bank")}
+        isEditing={isEditing}
       >
+        <ProfileField label="Account Number" value={form.bankAccountNumber} edit={isEditing} onChange={(v) => updateField("bankAccountNumber", v)} />
+        <ProfileField label="IFSC Code" value={form.bankIfscCode} edit={isEditing} onChange={(v) => updateField("bankIfscCode", v)} />
+        <ProfileField label="UPI ID" value={form.bankUpiId} edit={isEditing} onChange={(v) => updateField("bankUpiId", v)} />
+      </ExpandableSection>
+
+      <ExpandableSection
+        title="Parent's Details"
+        icon="people-outline"
+        isExpanded={expandedSections.parent}
+        onToggle={() => toggleSection("parent")}
+        isEditing={isEditing}
+      >
+        <ProfileField label="Father's Name" value={form.fatherName} edit={isEditing} onChange={(v) => updateField("fatherName", v)} />
+        <ProfileField label="Father's Phone" value={form.fatherPhone} edit={isEditing} onChange={(v) => updateField("fatherPhone", v)} keyboardType="phone-pad" />
+        <ProfileField label="Father's Occupation" value={form.fatherOccupation} edit={isEditing} onChange={(v) => updateField("fatherOccupation", v)} />
+        <ProfileField label="Mother's Name" value={form.motherName} edit={isEditing} onChange={(v) => updateField("motherName", v)} />
+        <ProfileField label="Mother's Phone" value={form.motherPhone} edit={isEditing} onChange={(v) => updateField("motherPhone", v)} keyboardType="phone-pad" />
+        <ProfileField label="Mother's Occupation" value={form.motherOccupation} edit={isEditing} onChange={(v) => updateField("motherOccupation", v)} />
+      </ExpandableSection>
+
+      <ExpandableSection
+        title="Local Guardian's Details"
+        icon="shield-checkmark-outline"
+        isExpanded={expandedSections.guardian}
+        onToggle={() => toggleSection("guardian")}
+        isEditing={isEditing}
+      >
+        <ProfileField label="Guardian's Name" value={form.guardianName} edit={isEditing} onChange={(v) => updateField("guardianName", v)} />
+        <ProfileField label="Guardian's Phone" value={form.guardianPhone} edit={isEditing} onChange={(v) => updateField("guardianPhone", v)} keyboardType="phone-pad" />
+        <ProfileField label="Guardian's Address" value={form.guardianAddress} edit={isEditing} onChange={(v) => updateField("guardianAddress", v)} multiline />
+      </ExpandableSection>
+
+      <ExpandableSection
+        title="GST Details"
+        icon="business-outline"
+        isExpanded={expandedSections.gst}
+        onToggle={() => toggleSection("gst")}
+        isEditing={isEditing}
+      >
+        <ProfileField label="GST Number" value={form.gstNumber} edit={isEditing} onChange={(v) => updateField("gstNumber", v)} />
+        <ProfileField label="PAN Number" value={form.panNumber} edit={isEditing} onChange={(v) => updateField("panNumber", v)} />
+        <ProfileField label="Company Name" value={form.companyName} edit={isEditing} onChange={(v) => updateField("companyName", v)} />
+        <ProfileField label="Company Address" value={form.companyAddress} edit={isEditing} onChange={(v) => updateField("companyAddress", v)} multiline />
+        <ProfileField label="Business Owner Name" value={form.businessOwnerName} edit={isEditing} onChange={(v) => updateField("businessOwnerName", v)} />
+      </ExpandableSection>
+
+      <ExpandableSection
+        title="Other Details"
+        icon="information-circle-outline"
+        isExpanded={expandedSections.other}
+        onToggle={() => toggleSection("other")}
+        isEditing={isEditing}
+      >
+        <ProfileField label="Current Address" value={form.currentAddress} edit={isEditing} onChange={(v) => updateField("currentAddress", v)} multiline />
+        <ProfileField label="Permanent Address" value={form.permanentAddress} edit={isEditing} onChange={(v) => updateField("permanentAddress", v)} multiline />
+        <View style={styles.rowFields}>
+          <View style={{ flex: 1 }}>
+            <ProfileField label="Nationality" value={form.nationality} edit={isEditing} onChange={(v) => updateField("nationality", v)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ProfileField label="Mother Tongue" value={form.motherTongue} edit={isEditing} onChange={(v) => updateField("motherTongue", v)} />
+          </View>
+        </View>
+        <ProfileField label="Office/Institute Name" value={form.officeInstituteName} edit={isEditing} onChange={(v) => updateField("officeInstituteName", v)} />
+        <View style={styles.rowFields}>
+          <View style={{ flex: 1 }}>
+            <ProfileField label="Govt ID" value={form.govtIdNumber} edit={isEditing} onChange={(v) => updateField("govtIdNumber", v)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ProfileField label="Institute ID" value={form.instituteId} edit={isEditing} onChange={(v) => updateField("instituteId", v)} />
+          </View>
+        </View>
+        <ProfileField label="Course/Batch Name" value={form.courseBatchName} edit={isEditing} onChange={(v) => updateField("courseBatchName", v)} />
+        <View style={styles.rowFields}>
+          <View style={{ flex: 1 }}>
+            <ProfileField label="Biometric ID" value={form.biometricId} edit={isEditing} onChange={(v) => updateField("biometricId", v)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ProfileField label="Vehicle No" value={form.vehicleNumber} edit={isEditing} onChange={(v) => updateField("vehicleNumber", v)} />
+          </View>
+        </View>
+      </ExpandableSection>
+    </>
+  );
+
+  const renderBasicDetails = () => (
+    <>
+      <View style={styles.card}>
+        <Text style={[styles.sectionTitle, F.bold]}>Personal Information</Text>
+        {isEditing ? (
+          <>
+            <ProfileField label="Full Name" value={form.name} edit onChange={(v) => updateField("name", v)} />
+            <ProfileField label="Phone" value={form.phone} edit onChange={(v) => updateField("phone", v)} keyboardType="phone-pad" />
+            <ProfileField label="Email" value={form.email} edit onChange={(v) => updateField("email", v)} keyboardType="email-address" autoCapitalize="none" />
+            <ProfileField label="Aadhaar" value={form.aadharNumber} edit onChange={(v) => updateField("aadharNumber", v)} keyboardType="numeric" maxLength={12} />
+            <ProfileField label="Permanent Address" value={form.permanentAddress} edit onChange={(v) => updateField("permanentAddress", v)} multiline />
+            <ProfileField label="Occupation" value={form.occupation} edit onChange={(v) => updateField("occupation", v)} />
+            <ProfileField label="Work/College Address" value={form.occupationAddress} edit onChange={(v) => updateField("occupationAddress", v)} multiline />
+          </>
+        ) : (
+          <>
+            <InfoRow icon="call-outline" label="Phone" value={tenant.phone || tenant.contactnumber} />
+            <InfoRow icon="mail-outline" label="Email" value={tenant.email} />
+            <InfoRow icon="location-outline" label="Permanent Address" value={tenant.permanent_address || tenant.permanentAddress || tenant.address} />
+            <InfoRow icon="briefcase-outline" label="Occupation" value={tenant.occupation} />
+            <InfoRow icon="business-outline" label="Work/College Address" value={tenant.occupation_address || tenant.occupationAddress} />
+          </>
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={[styles.sectionTitle, F.bold]}>Stay Details</Text>
+        <InfoRow icon="calendar-outline" label="Stay Type" value={isDaily ? "Daily" : "Monthly"} />
+        <InfoRow icon="log-in-outline" label="Check-In" value={formatDateTime(tenant.checkinDate, tenant.checkinTime)} />
+        <InfoRow icon="log-out-outline" label="Check-Out" value={getCheckoutDisplay()} />
+        <InfoRow icon="time-outline" label="Duration" value={getStayDurationText()} />
+        <InfoRow icon="bed-outline" label="Room" value={`${room?.roomNumber || room?.room_number || EMPTY} - ${room?.type || "Standard"}`} />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={[styles.sectionTitle, F.bold]}>ID Proofs</Text>
+        <View style={styles.idProofGrid}>
+          {tenant.govtIdFront && <IdProofThumb label="Govt ID Front" uri={tenant.govtIdFront} onPress={() => setShowImage(tenant.govtIdFront)} />}
+          {tenant.govtIdBack && <IdProofThumb label="Govt ID Back" uri={tenant.govtIdBack} onPress={() => setShowImage(tenant.govtIdBack)} />}
+          {tenant.collegeOrJobId && <IdProofThumb label="College/Job ID" uri={tenant.collegeOrJobId} onPress={() => setShowImage(tenant.collegeOrJobId)} />}
+          {tenant.otherId && <IdProofThumb label="Other" uri={tenant.otherId} onPress={() => setShowImage(tenant.otherId)} />}
+          {tenant.id_proof && <IdProofThumb label="ID Proof" uri={tenant.id_proof} onPress={() => setShowImage(tenant.id_proof)} />}
+          {tenant.userPhoto && <IdProofThumb label="Photo" uri={tenant.userPhoto} onPress={() => setShowImage(tenant.userPhoto)} />}
+        </View>
+      </View>
+    </>
+  );
+
+  const renderPaymentHistory = () => (
+    <View style={styles.card}>
+      <Text style={[styles.sectionTitle, F.bold]}>Recent Payment</Text>
+      {latestPayment ? (
+        <View style={styles.paymentBox}>
+          <View>
+            <Text style={[styles.paymentAmount, F.bold]}>₹{latestPayment.amount || 0}</Text>
+            <Text style={[styles.paymentDate, F.regular]}>
+              Paid on {latestPayment.paymentDate || latestPayment.payment_date || EMPTY}
+            </Text>
+          </View>
+          <View style={styles.successBadge}>
+            <Text style={[styles.successText, F.medium]}>Success</Text>
+          </View>
+        </View>
+      ) : (
+        <Text style={{ color: "#ef4444", fontSize: 13 }}>No payments found</Text>
+      )}
+
+      {tenantStatus !== "left" && (
+        <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate("AddPayment", { tenantId: id })}>
+          <Text style={[styles.primaryText, F.semibold]}>Add Payment</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+
+  const renderActivityLogs = () => (
+    <View style={styles.card}>
+      <Text style={[styles.sectionTitle, F.bold]}>Activity Logs</Text>
+      <Text style={[styles.emptyText, F.regular]}>No activity logs available yet.</Text>
+    </View>
+  );
+
+  return (
+    <AppLayout title="Tenant Details" activeTab={activeTab} onTabChange={handleTabChange} showBack={true} navigation={navigation}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         {/* Top Card */}
-        <LinearGradient
-          colors={PRIMARY_GRADIENT}
-          style={styles.topCard}
-        >
+        <LinearGradient colors={PRIMARY_GRADIENT} style={styles.topCard}>
           <View style={styles.topRow}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {(tenant.name || tenant.tenantName || "").slice(0, 2).toUpperCase()}
-              </Text>
-            </View>
-
+            {tenant.userPhoto ? (
+              <Image source={{ uri: tenant.userPhoto }} style={styles.avatarPhoto} />
+            ) : (
+              <View style={styles.avatar}>
+                <Text style={[styles.avatarText, F.bold]}>
+                  {(tenant.name || tenant.tenantName || "").slice(0, 2).toUpperCase()}
+                </Text>
+              </View>
+            )}
             <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{tenant.name || tenant.tenantName}</Text>
-              <Text style={styles.room}>
-                Room {room?.roomNumber || room?.room_number || "—"}
-              </Text>
+              <Text style={[styles.name, F.bold]}>{tenant.name || tenant.tenantName}</Text>
+              <Text style={[styles.room, F.regular]}>Room {room?.roomNumber || room?.room_number || EMPTY}</Text>
             </View>
-
             <View>
               <View
                 style={[
                   styles.activeBadge,
-                  tenantStatus === "notice"
-                    ? styles.noticeBadge
-                    : tenantStatus === "left"
-                      ? styles.vacatedBadge
-                      : styles.activeBadge,
+                  tenantStatus === "notice" ? styles.noticeBadge : tenantStatus === "left" ? styles.vacatedBadge : styles.activeBadge,
                 ]}
               >
-                <Text style={styles.badgeText}>
-                  {tenantStatus === "notice"
-                    ? "NOTICE PERIOD"
-                    : tenantStatus === "left"
-                      ? "VACATED"
-                      : tenantStatus.toUpperCase()}
+                <Text style={[styles.badgeText, F.bold]}>
+                  {tenantStatus === "notice" ? "NOTICE" : tenantStatus === "left" ? "VACATED" : tenantStatus.toUpperCase()}
                 </Text>
               </View>
-
               <View style={styles.paidBadge}>
-                <Text style={styles.badgeText}>
-                  {paymentStatus}
-                </Text>
+                <Text style={[styles.badgeText, F.bold]}>{paymentStatus}</Text>
               </View>
             </View>
           </View>
@@ -683,291 +534,124 @@ const loadAvailableRooms = async () => {
 
           <View style={styles.amountRow}>
             <View>
-              <Text style={styles.labelLight}>Monthly Rent</Text>
-              <Text style={styles.amount}>
-                ₹{tenant.rent || tenant.monthlyRent || 0}
-              </Text>
+              <Text style={[styles.labelLight, F.regular]}>Monthly Rent</Text>
+              <Text style={[styles.amount, F.bold]}>₹{tenant.rent || tenant.monthlyRent || 0}</Text>
             </View>
-
             <View>
-              <Text style={styles.labelLight}>Advance</Text>
-              <Text style={styles.amount}>
+              <Text style={[styles.labelLight, F.regular]}>Advance</Text>
+              <Text style={[styles.amount, F.bold]}>
                 ₹{tenant.advanceAmount || tenant.securityDeposit || tenant.deposit || 0}
               </Text>
             </View>
           </View>
         </LinearGradient>
 
-        {/* Stay Details */}
-        <View style={[styles.card, styles.stayCard]}>
-          <View style={styles.stayHeader}>
-            <View style={styles.stayIcon}>
-              <Ionicons
-                name={isDaily ? "sunny" : "calendar"}
-                size={18}
-                color="#fff"
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stayTitle}>
-                {isDaily ? "Daily Stay" : "Monthly Stay"}
-              </Text>
-              <Text style={styles.staySub}>
-                {getStayDurationText()}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.stayTypeBadge,
-                isDaily
-                  ? styles.stayBadgeDaily
-                  : styles.stayBadgeMonthly,
-              ]}
-            >
-              <Text style={styles.stayTypeBadgeText}>
-                {isDaily ? "DAILY" : "MONTHLY"}
-              </Text>
-            </View>
-          </View>
+        {/* Screen Tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.screenTabs}>
+          {TABS.map((t) => (
+            <TouchableOpacity key={t.key} style={[styles.screenTab, screenTab === t.key && styles.screenTabActive]} onPress={() => { setIsEditing(false); setScreenTab(t.key); }}>
+              <Text style={[styles.screenTabText, screenTab === t.key && styles.screenTabTextActive, F.semibold]}>{t.label}</Text>
+              {screenTab === t.key && <View style={styles.screenTabIndicator} />}
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
-          <View style={styles.stayGrid}>
-            <View style={styles.stayCell}>
-              <View style={styles.stayCellIcon}>
-                <Ionicons
-                  name="log-in-outline"
-                  size={16}
-                  color="#0f2744"
-                />
-              </View>
-              <View style={styles.stayCellContent}>
-                <Text style={styles.stayCellLabel}>Check-In</Text>
-                <Text style={styles.stayCellValue}>
-                  {formatDateTime(tenant.checkinDate, tenant.checkinTime)}
-                </Text>
-              </View>
-            </View>
+        {/* Tab Content */}
+        {screenTab === "basic" && renderBasicDetails()}
+        {screenTab === "profile" && renderProfileTab()}
+        {screenTab === "payment" && renderPaymentHistory()}
+        {screenTab === "activity" && renderActivityLogs()}
 
-            <View style={[styles.stayCell, styles.stayCellRight]}>
-              <View style={[styles.stayCellIcon, styles.stayCellIconRight]}>
-                <Ionicons
-                  name="log-out-outline"
-                  size={16}
-                  color={isDaily ? "#ea580c" : "#0f2744"}
-                />
-              </View>
-              <View style={styles.stayCellContent}>
-                <Text style={styles.stayCellLabel}>Check-Out</Text>
-                <Text style={[styles.stayCellValue, styles.stayCellValueRight]}>
-                  {getCheckoutDisplay()}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Duration highlight */}
-          {((isDaily && tenant.checkinDate && tenant.checkoutDate) ||
-            (!isDaily && tenant.checkinDate && tenant.stayMonths)) && (
-              <View style={styles.durationBar}>
-                <Ionicons
-                  name="time-outline"
-                  size={14}
-                  color={isDaily ? "#ea580c" : "#0f2744"}
-                />
-                <Text style={styles.durationText}>
-                  {isDaily
-                    ? `Total Duration: ${getStayDurationText()}`
-                    : `Duration: ${getStayDurationText()}`}
-                </Text>
-              </View>
+        {/* Quick Actions */}
+        {(screenTab === "basic" || screenTab === "payment" || screenTab === "activity") && (
+          <View style={styles.actionsCard}>
+            <Text style={[styles.sectionTitle, F.bold]}>Quick Actions</Text>
+            {tenantStatus !== "left" && (
+              <>
+                <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate("AddPayment", { tenantId: id })}>
+                  <Ionicons name="cash-outline" size={18} color="#fff" />
+                  <Text style={[styles.primaryText, F.semibold]}>Add Payment</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.secondaryBtn} onPress={openRoomChange}>
+                  <Ionicons name="bed-outline" size={18} color="#1a1a4e" />
+                  <Text style={[styles.secondaryText, F.semibold]}>Change Room</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.dangerBtn} onPress={sendReminder}>
+                  <Ionicons name="notifications-outline" size={18} color="#EF4444" />
+                  <Text style={[styles.dangerText, F.semibold]}>Send Reminder</Text>
+                </TouchableOpacity>
+              </>
             )}
-        </View>
 
-        {/* Personal Info */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Personal Information
-          </Text>
+            {tenantStatus === "active" && (
+              <>
+                <TouchableOpacity style={styles.warningBtn} onPress={() => updateStatus("notice_period")}>
+                  <Ionicons name="time-outline" size={18} color="#B45309" />
+                  <Text style={[styles.warningText, F.semibold]}>Mark As Notice Period</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.dangerBtn} onPress={vacateTenant}>
+                  <Ionicons name="person-remove-outline" size={18} color="#EF4444" />
+                  <Text style={[styles.dangerText, F.semibold]}>Vacate Tenant</Text>
+                </TouchableOpacity>
+              </>
+            )}
 
-          {infoItem("call-outline", "Phone", tenant.phone)}
-          {infoItem("mail-outline", "Email", tenant.email)}
+            {tenantStatus === "notice" && (
+              <>
+                <TouchableOpacity style={styles.primaryBtn} onPress={() => updateStatus("active")}>
+                  <Ionicons name="checkmark-outline" size={18} color="#fff" />
+                  <Text style={[styles.primaryText, F.semibold]}>Mark As Active</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.dangerBtn} onPress={vacateTenant}>
+                  <Ionicons name="person-remove-outline" size={18} color="#EF4444" />
+                  <Text style={[styles.dangerText, F.semibold]}>Vacate Tenant</Text>
+                </TouchableOpacity>
+              </>
+            )}
 
-          <TouchableOpacity
-            style={{ marginTop: 10 }}
-            onPress={() => setShowImage(true)}
-          >
-            <Text style={{ color: "#1a1a4e", fontWeight: "600" }}>
-              View ID Proof
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Room Details */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Room Details
-          </Text>
-
-          {infoItem(
-            "location-outline",
-            "Room",
-            `${room?.roomNumber || room?.room_number || "—"} - ${room?.type || "Standard"}`
-          )}
-
-          {infoItem(
-            "calendar-outline",
-            "Move-in Date",
-            tenant.joiningDate || tenant.joining_date || "—"
-          )}
-        </View>
-
-        {/* Recent Payment */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Recent Payment
-          </Text>
-
-          {latestPayment ? (
-            <View style={styles.paymentBox}>
-              <View>
-                <Text style={styles.paymentAmount}>
-                  ₹{latestPayment.amount || 0}
-                </Text>
-                <Text style={styles.paymentDate}>
-                  Paid on {latestPayment.paymentDate || latestPayment.payment_date || "—"}
-                </Text>
-              </View>
-
-              <View style={styles.successBadge}>
-                <Text style={styles.successText}>
-                  Success
-                </Text>
-              </View>
-            </View>
-          ) : (
-            <Text style={{ color: "#ef4444", fontSize: 13 }}>
-              No payments found
-            </Text>
-          )}
-        </View>
-
-        {tenantStatus !== "left" && (
-          <TouchableOpacity
-            style={styles.primaryBtn}
-            onPress={() =>
-              navigation.navigate("AddPayment", { tenantId: id })
-            }
-          >
-            <Text style={styles.primaryText}>
-              Add Payment
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Change Room */}
-        {tenantStatus !== "left" && (
-          <TouchableOpacity
-            style={styles.noticeButton}
-            onPress={openRoomChange}
-          >
-            <Text style={styles.noticeCaller}>
-              Change Room
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Send Reminder */}
-        {tenantStatus !== "left" && (
-          <TouchableOpacity
-            style={styles.dangerBtn}
-            onPress={sendReminder}
-          >
-            <Ionicons name="notifications-outline" size={18} color="red" />
-            <Text style={styles.dangerText}>
-              Send Reminder
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Status Buttons */}
-        {tenantStatus === "active" && (
-          <>
-            <TouchableOpacity
-              style={styles.noticeButton}
-              onPress={noticePeriod}
-            >
-              <Text style={styles.noticeCaller}>
-                Mark As Notice Period
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.dangerBtn}
-              onPress={vacateTenant}
-            >
-              <Ionicons name="person-remove-outline" size={18} color="red" />
-              <Text style={styles.dangerText}>
-                Vacate Tenant
-              </Text>
-            </TouchableOpacity>
-          </>
-        )}
-
-        {tenantStatus === "notice" && (
-          <>
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={() => updateStatus("active")}
-            >
-              <Text style={styles.primaryText}>
-                Mark As Active
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.dangerBtn}
-              onPress={vacateTenant}
-            >
-              <Ionicons name="person-remove-outline" size={18} color="red" />
-              <Text style={styles.dangerText}>
-                Vacate Tenant
-              </Text>
-            </TouchableOpacity>
-          </>
-        )}
-
-        {tenantStatus === "left" && (
-          <>
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={() => updateStatus("active")}
-            >
-              <Text style={styles.primaryText}>
-                Mark As Active
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.noticeButton}
-              onPress={noticePeriod}
-            >
-              <Text style={styles.noticeCaller}>
-                Mark As Notice Period
-              </Text>
-            </TouchableOpacity>
-          </>
+            {tenantStatus === "left" && (
+              <>
+                <TouchableOpacity style={styles.primaryBtn} onPress={() => updateStatus("active")}>
+                  <Ionicons name="checkmark-outline" size={18} color="#fff" />
+                  <Text style={[styles.primaryText, F.semibold]}>Mark As Active</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.warningBtn} onPress={() => updateStatus("notice_period")}>
+                  <Ionicons name="time-outline" size={18} color="#B45309" />
+                  <Text style={[styles.warningText, F.semibold]}>Mark As Notice Period</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
         )}
       </ScrollView>
 
+      {/* Edit / Save Bar */}
+      {(screenTab === "profile" || screenTab === "basic") && (
+        <View style={styles.editBar}>
+          {isEditing ? (
+            <View style={styles.editBtnRow}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
+                <Text style={[styles.cancelBtnText, F.semibold]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
+                {saving ? <ActivityIndicator color="#fff" /> : <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>}
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.editBtn} onPress={() => setIsEditing(true)}>
+              <Ionicons name="create-outline" size={18} color="#fff" />
+              <Text style={[styles.editBtnText, F.semibold]}>
+                {screenTab === "basic" ? "Edit Basic Details" : "Edit Profile Details"}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
       {/* Full Image Modal */}
-      <Modal visible={showImage} transparent>
-        <TouchableOpacity
-          style={styles.modalContainer}
-          onPress={() => setShowImage(false)}
-        >
-          <Image
-            source={{ uri: tenant.id_proof }}
-            style={styles.fullImage}
-          />
+      <Modal visible={!!showImage} transparent>
+        <TouchableOpacity style={styles.modalContainer} onPress={() => setShowImage(false)}>
+          <Image source={{ uri: showImage }} style={styles.fullImage} />
         </TouchableOpacity>
       </Modal>
 
@@ -975,50 +659,32 @@ const loadAvailableRooms = async () => {
       <Modal visible={showRoomModal} transparent animationType="slide">
         <View style={styles.modalBg}>
           <View style={styles.roomModal}>
-            <Text style={styles.modalTitle}>Change Room</Text>
-            
+            <Text style={[styles.modalTitle, F.bold]}>Change Room</Text>
             {availableRooms.length === 0 ? (
-              <Text style={{ color: '#666', textAlign: 'center', marginVertical: 20 }}>
-                No rooms available
-              </Text>
+              <Text style={{ color: "#666", textAlign: "center", marginVertical: 20 }}>No rooms available</Text>
             ) : (
               availableRooms.map((r) => (
                 <TouchableOpacity
                   key={r._id || r.id}
-                  style={[
-                    styles.roomOption,
-                    selectedNewRoom?._id === r._id && styles.roomOptionSelected
-                  ]}
+                  style={[styles.roomOption, selectedNewRoom?._id === r._id && styles.roomOptionSelected]}
                   onPress={() => setSelectedNewRoom(r)}
                 >
                   <View>
-                    <Text style={{ fontWeight: '600' }}>
-                      Room {r.roomNumber || r.room_number}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: '#666' }}>
+                    <Text style={{ fontWeight: "600" }}>Room {r.roomNumber || r.room_number}</Text>
+                    <Text style={{ fontSize: 12, color: "#666" }}>
                       {r.capacity} beds • {r.type}
                     </Text>
                   </View>
-                  {(r.occupiedBeds || 0)}/{r.capacity}
+                  <Text>{(r.occupiedBeds || 0)}/{r.capacity}</Text>
                 </TouchableOpacity>
               ))
             )}
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-              <TouchableOpacity
-                style={[styles.modalBtn, { flex: 1, backgroundColor: '#f3f4f6' }]}
-                onPress={() => setShowRoomModal(false)}
-              >
-                <Text style={{ textAlign: 'center' }}>Cancel</Text>
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
+              <TouchableOpacity style={[styles.modalBtn, { flex: 1, backgroundColor: "#f3f4f6" }]} onPress={() => setShowRoomModal(false)}>
+                <Text style={{ textAlign: "center" }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalBtn, { flex: 1, backgroundColor: '#1a1a4e' }]}
-                onPress={changeRoom}
-                disabled={changingRoom}
-              >
-                <Text style={{ color: '#fff', textAlign: 'center' }}>
-                  {changingRoom ? 'Saving...' : 'Save'}
-                </Text>
+              <TouchableOpacity style={[styles.modalBtn, { flex: 1, backgroundColor: "#1a1a4e" }]} onPress={changeRoom} disabled={changingRoom}>
+                <Text style={{ color: "#fff", textAlign: "center" }}>{changingRoom ? "Saving..." : "Save"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1028,6 +694,496 @@ const loadAvailableRooms = async () => {
   );
 }
 
-/* Helper */
+/* ─── Reusable Components ─── */
 
+function ExpandableSection({ title, icon, isExpanded, onToggle, children, isEditing }) {
+  return (
+    <View style={styles.sectionCard}>
+      <TouchableOpacity style={styles.sectionHeader} onPress={onToggle} activeOpacity={0.8}>
+        <View style={styles.sectionHeaderLeft}>
+          <View style={styles.sectionIconBox}>
+            <Ionicons name={icon} size={18} color="#1a1a4e" />
+          </View>
+          <Text style={[styles.sectionTitle, F.bold]}>{title}</Text>
+        </View>
+        <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color="#6B7280" />
+      </TouchableOpacity>
+      {isExpanded && <View style={styles.sectionBody}>{children}</View>}
+    </View>
+  );
+}
 
+function ProfileField({ label, value, edit, onChange, keyboardType, multiline, maxLength }) {
+  return (
+    <View style={styles.fieldContainer}>
+      <Text style={[styles.fieldLabel, F.medium]}>{label}</Text>
+      {edit ? (
+        <TextInput
+          style={[styles.fieldInput, multiline && styles.fieldInputMultiline, F.regular]}
+          value={value}
+          onChangeText={onChange}
+          keyboardType={keyboardType}
+          multiline={multiline}
+          maxLength={maxLength}
+          placeholder={`Enter ${label.toLowerCase()}`}
+          placeholderTextColor="#9CA3AF"
+        />
+      ) : (
+        <Text style={[styles.fieldValue, F.semibold]} numberOfLines={multiline ? 3 : 1}>
+          {value || EMPTY}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function InfoRow({ icon, label, value }) {
+  return (
+    <View style={styles.infoRow}>
+      <Ionicons name={icon} size={18} color="#1a1a4e" />
+      <View style={{ marginLeft: 12, flex: 1 }}>
+        <Text style={[styles.label, F.medium]}>{label}</Text>
+        <Text style={[styles.value, F.semibold]} numberOfLines={2}>
+          {value || EMPTY}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function IdProofThumb({ label, uri, onPress }) {
+  return (
+    <TouchableOpacity style={styles.idThumb} onPress={onPress} activeOpacity={0.85}>
+      <Image source={{ uri }} style={styles.idThumbImage} />
+      <Text style={[styles.idThumbLabel, F.medium]} numberOfLines={1}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+/* ─── Styles ─── */
+const styles = StyleSheet.create({
+  topCard: {
+    borderRadius: 18,
+    padding: 20,
+    margin: 16,
+    marginBottom: 12,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 14,
+  },
+  avatarPhoto: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    marginRight: 14,
+    backgroundColor: "rgba(255,255,255,0.2)",
+  },
+  avatarText: {
+    color: "#fff",
+    fontSize: 18,
+  },
+  name: {
+    color: "#fff",
+    fontSize: 16,
+  },
+  room: {
+    color: "#E0E7FF",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  activeBadge: {
+    backgroundColor: "#22C55E",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginBottom: 4,
+    alignSelf: "flex-start",
+  },
+  noticeBadge: { backgroundColor: "#f59e0b" },
+  vacatedBadge: { backgroundColor: "#ef4444" },
+  paidBadge: {
+    backgroundColor: "#3B82F6",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    alignSelf: "flex-start",
+  },
+  badgeText: {
+    color: "#fff",
+    fontSize: 10,
+    letterSpacing: 0.5,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.3)",
+    marginVertical: 16,
+  },
+  amountRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  labelLight: {
+    color: "#E0E7FF",
+    fontSize: 12,
+  },
+  amount: {
+    color: "#fff",
+    fontSize: 16,
+    marginTop: 2,
+  },
+
+  /* Screen Tabs */
+  screenTabs: {
+    paddingHorizontal: 16,
+    gap: 18,
+    paddingBottom: 8,
+  },
+  screenTab: {
+    paddingVertical: 10,
+    position: "relative",
+  },
+  screenTabActive: {},
+  screenTabText: {
+    fontSize: 13,
+    color: "#9CA3AF",
+  },
+  screenTabTextActive: {
+    color: "#1a1a4e",
+  },
+  screenTabIndicator: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 2.5,
+    backgroundColor: "#1a1a4e",
+    borderRadius: 2,
+  },
+
+  /* Cards */
+  card: {
+    backgroundColor: "#fff",
+    padding: 16,
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderWidth: 0.5,
+    borderColor: "#F3F4F6",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  sectionCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginBottom: 14,
+    borderWidth: 0.5,
+    borderColor: "#F3F4F6",
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 16,
+  },
+  sectionHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  sectionIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#EFF6FF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sectionTitle: {
+    fontSize: 15,
+    color: "#111827",
+  },
+  sectionBody: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  editHint: {
+    fontSize: 12,
+    color: "#6B7280",
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+
+  /* Fields */
+  fieldContainer: {
+    marginBottom: 12,
+  },
+  fieldLabel: {
+    fontSize: 11,
+    color: "#9CA3AF",
+    marginBottom: 4,
+  },
+  fieldValue: {
+    fontSize: 14,
+    color: "#111827",
+  },
+  fieldInput: {
+    backgroundColor: "#F9FAFB",
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 14,
+    borderWidth: 1,
+    borderColor: "#F3F4F6",
+    color: "#111827",
+  },
+  fieldInputMultiline: {
+    height: 70,
+    textAlignVertical: "top",
+  },
+  rowFields: {
+    flexDirection: "row",
+    gap: 12,
+  },
+
+  /* Info rows */
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginBottom: 14,
+  },
+  label: {
+    fontSize: 11,
+    color: "#6B7280",
+  },
+  value: {
+    fontSize: 14,
+    color: "#111827",
+    marginTop: 1,
+  },
+
+  /* ID Proofs */
+  idProofGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  idThumb: {
+    width: "30%",
+    alignItems: "center",
+  },
+  idThumbImage: {
+    width: "100%",
+    aspectRatio: 1,
+    borderRadius: 12,
+    backgroundColor: "#F3F4F6",
+  },
+  idThumbLabel: {
+    fontSize: 10,
+    color: "#6B7280",
+    marginTop: 4,
+  },
+
+  /* Payment */
+  paymentBox: {
+    backgroundColor: "#F0FDF4",
+    padding: 16,
+    borderRadius: 14,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  paymentAmount: {
+    fontSize: 16,
+    color: "#111827",
+  },
+  paymentDate: {
+    fontSize: 12,
+    color: "#6B7280",
+    marginTop: 2,
+  },
+  successBadge: {
+    backgroundColor: "#86EFAC",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  successText: {
+    fontSize: 11,
+    color: "#14532D",
+  },
+
+  /* Empty */
+  emptyText: {
+    color: "#9CA3AF",
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 10,
+  },
+
+  /* Buttons */
+  actionsCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 16,
+  },
+  primaryBtn: {
+    backgroundColor: "#1a1a4e",
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  primaryText: {
+    color: "#fff",
+    fontSize: 14,
+  },
+  secondaryBtn: {
+    backgroundColor: "#F3F4F6",
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  secondaryText: {
+    color: "#1a1a4e",
+    fontSize: 14,
+  },
+  warningBtn: {
+    backgroundColor: "#FEF3C7",
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  warningText: {
+    color: "#B45309",
+    fontSize: 14,
+  },
+  dangerBtn: {
+    backgroundColor: "#FFF5F5",
+    padding: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  dangerText: {
+    color: "#EF4444",
+    fontSize: 14,
+  },
+
+  /* Edit Bar */
+  editBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "#fff",
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#F3F4F6",
+  },
+  editBtn: {
+    backgroundColor: "#1a1a4e",
+    padding: 16,
+    borderRadius: 14,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+  },
+  editBtnText: {
+    color: "#fff",
+    fontSize: 15,
+  },
+  editBtnRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  cancelBtn: {
+    flex: 1,
+    backgroundColor: "#F3F4F6",
+    padding: 16,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  cancelBtnText: {
+    color: "#374151",
+    fontSize: 15,
+  },
+  saveBtn: {
+    flex: 2,
+    backgroundColor: "#1a1a4e",
+    padding: 16,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  saveBtnText: {
+    color: "#fff",
+    fontSize: 15,
+  },
+
+  /* Modal */
+  modalContainer: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.85)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  fullImage: {
+    width: "90%",
+    height: "70%",
+    borderRadius: 12,
+    resizeMode: "contain",
+  },
+  modalBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 20 },
+  roomModal: { backgroundColor: "#fff", borderRadius: 16, padding: 20 },
+  modalTitle: { fontSize: 18, color: "#1a1a4e", marginBottom: 16 },
+  roomOption: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    marginBottom: 10,
+  },
+  roomOptionSelected: { borderColor: "#1a1a4e", backgroundColor: "#eef2ff" },
+  modalBtn: { padding: 14, borderRadius: 10 },
+});

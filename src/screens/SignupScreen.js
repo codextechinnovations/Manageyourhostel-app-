@@ -8,448 +8,206 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
-  ScrollView,
-  KeyboardAvoidingView,
   Platform,
+  Dimensions,
 } from "react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  FadeInDown,
+} from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
-import * as WebBrowser from "expo-web-browser";
-import { useOAuth } from "@clerk/clerk-expo";
-import { useWarmUpBrowser } from "../hooks/useWarmUpBrowser";
-import { useClerk } from "@clerk/clerk-expo";
-import axios from "axios";
 import { Ionicons } from "@expo/vector-icons";
-import * as AuthSession from 'expo-auth-session';
-import { useUser } from "@clerk/clerk-expo";
-WebBrowser.maybeCompleteAuthSession();
+import { WebView } from "react-native-webview";
+import axios from "axios";
+import { fonts } from "../helper/theme";
 
+const { width } = Dimensions.get("window");
 const PRIMARY_GRADIENT = ["#1a1a4e", "#2d2d7e", "#1e3a8a"];
-const API_BASE_URL = "https://api.manageyourpg.com/api";
+const API_BASE_URL = " https://impulsive-bert-beardlike.ngrok-free.dev/api";
 
-export default function LoginScreen({ navigation }) {
-  const { user } = useUser();
-  const { startOAuthFlow } = useOAuth({ strategy: "oauth_google" });
+function WaveBottom() {
+  return (
+    <Svg
+      width={width}
+      height={120}
+      viewBox={`0 0 ${width} 120`}
+      style={{ position: "absolute", bottom: 0 }}
+    >
+      <Path
+        d={`M0,60 Q${width * 0.25},-20 ${width * 0.5},40 Q${width * 0.75},100 ${width},20 L${width},120 L0,120 Z`}
+        fill="rgba(255,255,255,0.08)"
+      />
+      <Path
+        d={`M0,80 Q${width * 0.3},30 ${width * 0.6},70 Q${width * 0.85},100 ${width},50 L${width},120 L0,120 Z`}
+        fill="rgba(255,255,255,0.05)"
+      />
+    </Svg>
+  );
+}
+
+function InputField({ icon, placeholder, value, onChangeText, keyboardType, maxLength, secureTextEntry, autoCapitalize }) {
+  const focusAnim = useSharedValue(0);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    borderColor: withSpring(focusAnim.value ? "#667eea" : "#e5e7eb", { damping: 15 }),
+  }));
+
+  return (
+    <Animated.View style={[styles.inputWrapper, animatedStyle]}>
+      <Ionicons name={icon} size={18} color="#94a3b8" style={styles.inputIcon} />
+      <TextInput
+        placeholder={placeholder}
+        placeholderTextColor="#94a3b8"
+        style={styles.input}
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        maxLength={maxLength}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        onFocus={() => { focusAnim.value = 1; }}
+        onBlur={() => { focusAnim.value = 0; }}
+      />
+    </Animated.View>
+  );
+}
+
+export default function SignupScreen({ navigation }) {
   const [loading, setLoading] = React.useState(false);
-  const [modalVisible, setModalVisible] = React.useState(false);
-  const [submitting, setSubmitting] = React.useState(false);
-  const [userData, setUserData] = React.useState(null);
-
-  const { signOut } = useClerk();
-
+  const [webviewVisible, setWebviewVisible] = React.useState(false);
   const [form, setForm] = React.useState({
     name: "",
     email: "",
     phone: "",
-    password: "",
   });
 
-  const [pgForm, setPgForm] = React.useState({
-    ownerName: "",
-    pgName: "",
-    phone: "",
-    email: "",
-    address: "",
-  });
-
-  useWarmUpBrowser();
-
-  const handleChange = (key, value) => {
-    setForm({ ...form, [key]: value });
-  };
-
-  const handlePgFormChange = (key, value) => {
-    setPgForm({ ...pgForm, [key]: value });
-  };
-
-  const handleLogout = async () => {
-    await signOut();
-    navigation.replace("Login");
-  };
-
-  const showAccessModal = (userData) => {
-    setUserData(userData);
-    setPgForm({
-      ownerName: userData?.name || "",
-      pgName: "",
-      phone: userData?.phone || "",
-      email: userData?.email || "",
-      address: "",
-    });
-    setModalVisible(true);
-  };
+  const handleChange = (key, value) => setForm({ ...form, [key]: value });
 
   const handleSignup = async () => {
-    if (!form.email || !form.password) {
-      return Alert.alert("Error", "Email & Password required");
-    }
-
-    if (!form.name) {
-      return Alert.alert("Error", "Name is required");
-    }
+    if (!form.name) return Alert.alert("Error", "Name is required");
+    if (!form.email) return Alert.alert("Error", "Email is required");
+    if (!form.phone) return Alert.alert("Error", "Phone number is required");
 
     try {
       setLoading(true);
-
-      // Uncomment and modify this when you have a backend signup endpoint
-      /*
-      const response = await axios.post(`${API_BASE_URL}/auth/signup`, {
-        name: form.name,
+      await axios.post(`${API_BASE_URL}/pg-en/apply`, {
+        ownerName: form.name,
         email: form.email,
         phone: form.phone,
-        password: form.password,
+        pgName: "N/A",
+        address: "N/A",
       });
-
-      if (response.data.success) {
-        showAccessModal(form);
-      } else {
-        Alert.alert("Error", response.data.message || "Signup failed");
-      }
-      */
-
-      // For now, simulating successful signup
-      console.log("Form Data:", form);
-      showAccessModal(form);
     } catch (error) {
-      console.error("Signup error:", error);
       Alert.alert(
-        "Signup Failed",
-        error.response?.data?.message || "Something went wrong. Please try again."
+        "Notification Failed",
+        error.response?.data?.message || "Could not send notification. Please try again."
       );
+      return;
     } finally {
       setLoading(false);
+      setWebviewVisible(true);
     }
-  };
-
-  const handleGoogleSignIn = async () => {
-    try {
-      setLoading(true);
-      const { createdSessionId, setActive, signIn } = await startOAuthFlow({
-        redirectUrl: AuthSession.makeRedirectUri({
-          scheme: "myapp",
-          useProxy: false
-        }),
-      });
-
-      if (createdSessionId) {
-        await setActive({ session: createdSessionId });
-
-        // Get user data from Clerk
-        const userData = {
-          name: user?.fullName || "",
-          email: user?.primaryEmailAddress?.emailAddress || "",
-          phone: user?.primaryPhoneNumber?.phoneNumber || "",
-        };
-        showAccessModal(userData);
-      }
-    } catch (error) {
-      console.error("Google Sign-in error:", error);
-      Alert.alert("Google Sign-in failed", error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleApplyForApproval = async () => {
-    // Validation
-    if (!pgForm.ownerName.trim()) {
-      return Alert.alert("Error", "Owner name is required");
-    }
-    if (!pgForm.pgName.trim()) {
-      return Alert.alert("Error", "PG name is required");
-    }
-    if (!pgForm.phone.trim()) {
-      return Alert.alert("Error", "Phone number is required");
-    }
-    if (!pgForm.email.trim()) {
-      return Alert.alert("Error", "Email is required");
-    }
-    if (!pgForm.address.trim()) {
-      return Alert.alert("Error", "Address is required");
-    }
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(pgForm.email)) {
-      return Alert.alert("Error", "Please enter a valid email address");
-    }
-
-    // Phone validation
-    const phoneRegex = /^[0-9]{10}$/;
-    if (!phoneRegex.test(pgForm.phone.replace(/\s/g, ""))) {
-      return Alert.alert("Error", "Please enter a valid 10-digit phone number");
-    }
-
-    try {
-      setSubmitting(true);
-
-      const response = await axios.post(`${API_BASE_URL}/pg-en/apply`, {
-        ownerName: pgForm.ownerName.trim(),
-        pgName: pgForm.pgName.trim(),
-        phone: pgForm.phone.trim(),
-        email: pgForm.email.trim(),
-        address: pgForm.address.trim(),
-      });
-
-      if (response.data.success) {
-        setModalVisible(false);
-        Alert.alert(
-          "Application Submitted! 🎉",
-          "Your PG access application has been submitted successfully. We will review it and get back to you within 24-48 hours.",
-          [
-            {
-              text: "OK",
-              onPress: () => navigation.replace("Signup"),
-            },
-          ]
-        );
-      } else {
-        Alert.alert("Error", response.data.message || "Application failed");
-      }
-    } catch (error) {
-      console.error("Application error:", error);
-
-      if (error.response) {
-        // Server responded with error status
-        Alert.alert(
-          "Application Failed",
-          error.response.data.message || "Server error occurred"
-        );
-      } else if (error.request) {
-        // Request was made but no response received
-        Alert.alert(
-          "Network Error",
-          "Unable to connect to server. Please check your internet connection."
-        );
-      } else {
-        // Something happened in setting up the request
-        Alert.alert("Error", "Something went wrong. Please try again.");
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCloseModal = () => {
-    Alert.alert(
-      "Skip Application?",
-      "You need to apply for PG access to use the app. Are you sure you want to logout?",
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Logout",
-          style: "destructive",
-          onPress: async () => {
-            setModalVisible(false);
-            await handleLogout();
-          },
-        },
-      ]
-    );
   };
 
   return (
-    <LinearGradient colors={PRIMARY_GRADIENT} style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>Welcome 👋</Text>
-        <Text style={styles.subtitle}>Create your account</Text>
+    <View style={{ flex: 1 }}>
+      <LinearGradient colors={PRIMARY_GRADIENT} style={styles.container}>
+        <WaveBottom />
 
-        {/* Inputs */}
-        <TextInput
-          placeholder="Full Name"
-          style={styles.input}
-          placeholderTextColor="#9ca3af"
-          onChangeText={(v) => handleChange("name", v)}
-          value={form.name}
-        />
-
-        <TextInput
-          placeholder="Email"
-          style={styles.input}
-          keyboardType="email-address"
-          placeholderTextColor="#9ca3af"
-          onChangeText={(v) => handleChange("email", v)}
-          value={form.email}
-          autoCapitalize="none"
-        />
-
-        <TextInput
-          placeholder="Phone Number"
-          style={styles.input}
-          keyboardType="phone-pad"
-          placeholderTextColor="#9ca3af"
-          onChangeText={(v) => handleChange("phone", v)}
-          value={form.phone}
-          maxLength={10}
-        />
-
-        <TextInput
-          placeholder="Password"
-          style={styles.input}
-          secureTextEntry
-          placeholderTextColor="#9ca3af"
-          onChangeText={(v) => handleChange("password", v)}
-          value={form.password}
-        />
-
-        {/* Signup Button */}
-        <TouchableOpacity
-          style={[styles.primaryBtn, loading && styles.disabledBtn]}
-          onPress={handleSignup}
-          disabled={loading}
+        <Animated.View
+          entering={FadeInDown.duration(600).springify()}
+          style={styles.card}
         >
-          {loading ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.primaryText}>Sign Up</Text>
-          )}
-        </TouchableOpacity>
+          <View style={styles.logoWrapper}>
+            <Ionicons name="business-outline" size={32} color="#fff" />
+          </View>
+          {/* <Text style={styles.title}>MY PG</Text> */}
+          <Text style={styles.subtitle}>Create your owner account</Text>
 
-        {/* Divider */}
-        <Text style={styles.or}>OR</Text>
+          <InputField
+            icon="person-outline"
+            placeholder="Full Name"
+            value={form.name}
+            onChangeText={(v) => handleChange("name", v)}
+            autoCapitalize="words"
+          />
 
-        {/* Google Button */}
-        {loading ? (
-          <ActivityIndicator size="large" color="#1a1a4e" />
-        ) : (
+          <InputField
+            icon="mail-outline"
+            placeholder="Email Address"
+            keyboardType="email-address"
+            value={form.email}
+            onChangeText={(v) => handleChange("email", v)}
+            autoCapitalize="none"
+          />
+
+          <InputField
+            icon="call-outline"
+            placeholder="Phone Number"
+            keyboardType="phone-pad"
+            value={form.phone}
+            onChangeText={(v) => handleChange("phone", v)}
+            maxLength={10}
+          />
+
           <TouchableOpacity
-            style={styles.googleBtn}
-            onPress={handleGoogleSignIn}
+            activeOpacity={0.85}
+            onPress={handleSignup}
+            disabled={loading}
+            style={styles.btnOuter}
           >
-            <Text style={styles.googleText}>Continue with Google</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* PG Access Application Modal */}
-      <Modal
-        visible={modalVisible}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={handleCloseModal}
-      >
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.modalContainer}
-          >
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.modalScrollContent}
+            <LinearGradient
+              colors={PRIMARY_GRADIENT}
+              style={[styles.button, loading && { opacity: 0.6 }]}
             >
-              {/* Modal Header */}
-              <View style={styles.modalHeader}>
-                <TouchableOpacity
-                  onPress={handleCloseModal}
-                  style={styles.closeBtn}
-                >
-                  <Ionicons name="close" size={24} color="#6b7280" />
-                </TouchableOpacity>
+              {loading ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.buttonText}>Sign Up</Text>
+              )}
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Already have an account? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate("Login")}>
+              <Text style={styles.footerLink}>Sign In</Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+      </LinearGradient>
+
+      <Modal
+        visible={webviewVisible}
+        animationType="slide"
+        onRequestClose={() => setWebviewVisible(false)}
+      >
+        <View style={styles.modalContainer}>
+          <LinearGradient colors={PRIMARY_GRADIENT} style={styles.modalHeader}>
+            <View style={styles.modalHeaderContent}>
+              <Ionicons name="business-outline" size={22} color="#fff" />
+              <Text style={styles.modalTitle}>MY PG</Text>
+            </View>
+            <TouchableOpacity onPress={() => setWebviewVisible(false)} style={styles.modalCloseBtn}>
+              <Ionicons name="close" size={22} color="#fff" />
+            </TouchableOpacity>
+          </LinearGradient>
+          <WebView
+            source={{ uri: "https://sales.manageyourpg.com/pgownersignup" }}
+            style={{ flex: 1 }}
+            startInLoadingState
+            renderLoading={() => (
+              <View style={styles.loadingOverlay}>
+                <ActivityIndicator size="large" color="#1e3a8a" />
               </View>
-
-              {/* Modal Content */}
-              <View style={styles.modalBody}>
-                {/* Icon */}
-                <View style={styles.modalIconContainer}>
-                  <Ionicons name="business" size={48} color="#1e3a8a" />
-                </View>
-
-                <Text style={styles.modalTitle}>Apply for PG Access</Text>
-                <Text style={styles.modalSubtitle}>
-                  Fill in your PG details to apply for admin access. Our team
-                  will review your application within 24-48 hours.
-                </Text>
-
-                {/* Owner Name */}
-                <Text style={styles.label}>Owner Name *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter owner's full name"
-                  placeholderTextColor="#9ca3af"
-                  value={pgForm.ownerName}
-                  onChangeText={(v) => handlePgFormChange("ownerName", v)}
-                />
-
-                {/* PG Name */}
-                <Text style={styles.label}>PG Name *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter your PG name"
-                  placeholderTextColor="#9ca3af"
-                  value={pgForm.pgName}
-                  onChangeText={(v) => handlePgFormChange("pgName", v)}
-                />
-
-                {/* Phone Number */}
-                <Text style={styles.label}>Phone Number *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter 10-digit phone number"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                  value={pgForm.phone}
-                  onChangeText={(v) => handlePgFormChange("phone", v)}
-                />
-
-                {/* Email */}
-                <Text style={styles.label}>Email *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter email address"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  value={pgForm.email}
-                  onChangeText={(v) => handlePgFormChange("email", v)}
-                />
-
-                {/* Address */}
-                <Text style={styles.label}>Address *</Text>
-                <TextInput
-                  style={[styles.modalInput, styles.addressInput]}
-                  placeholder="Enter complete PG address"
-                  placeholderTextColor="#9ca3af"
-                  multiline={true}
-                  numberOfLines={3}
-                  value={pgForm.address}
-                  onChangeText={(v) => handlePgFormChange("address", v)}
-                />
-
-                {/* Info Box */}
-                <View style={styles.infoBox}>
-                  <Ionicons name="information-circle" size={18} color="#1e3a8a" />
-                  <Text style={styles.infoText}>
-                    Your application will be reviewed by our team. You'll receive
-                    a confirmation email once approved.
-                  </Text>
-                </View>
-
-                {/* Submit Button */}
-                <TouchableOpacity
-                  style={[styles.submitBtn, submitting && styles.disabledBtn]}
-                  onPress={handleApplyForApproval}
-                  disabled={submitting}
-                >
-                  {submitting ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <>
-                      <Ionicons name="send" size={18} color="#fff" />
-                      <Text style={styles.submitBtnText}>
-                        Apply for Approval
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
+            )}
+          />
         </View>
       </Modal>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -457,197 +215,128 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "center",
+    paddingHorizontal: 20,
   },
-
   card: {
-    backgroundColor: "#fff",
-    margin: 20,
-    borderRadius: 20,
-    padding: 24,
-    elevation: 6,
-  },
-
-  title: {
-    fontSize: 26,
-    fontWeight: "800",
-    color: "#1a1a4e",
-  },
-
-  subtitle: {
-    fontSize: 14,
-    color: "#6b7280",
-    marginBottom: 20,
-  },
-
-  input: {
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-    fontSize: 14,
-    color: "#111",
-    backgroundColor: "#f9fafb",
-  },
-
-  primaryBtn: {
-    backgroundColor: "#1e3a8a",
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.95)",
+    borderRadius: 24,
+    padding: 28,
     alignItems: "center",
-    marginTop: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 12,
   },
-
-  primaryText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 16,
-  },
-
-  disabledBtn: {
-    opacity: 0.6,
-  },
-
-  or: {
-    textAlign: "center",
-    marginVertical: 14,
-    color: "#9ca3af",
-    fontSize: 12,
-  },
-
-  googleBtn: {
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 12,
-    padding: 14,
-    alignItems: "center",
-  },
-
-  googleText: {
-    fontWeight: "600",
-    color: "#111827",
-  },
-
-  // Modal Styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "flex-end",
-  },
-
-  modalContainer: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: "92%",
-    elevation: 10,
-  },
-
-  modalScrollContent: {
-    paddingBottom: 30,
-  },
-
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingRight: 16,
-    paddingTop: 16,
-  },
-
-  closeBtn: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: "#f3f4f6",
-  },
-
-  modalBody: {
-    paddingHorizontal: 24,
-  },
-
-  modalIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#eff6ff",
+   logoWrapper: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: "#1a1a4e",
     justifyContent: "center",
     alignItems: "center",
     alignSelf: "center",
-    marginTop: 10,
-    marginBottom: 16,
+    marginBottom: 20,
   },
-
-  modalTitle: {
-    fontSize: 22,
-    fontWeight: "800",
+  title: {
+    fontSize: 24,
+    fontFamily: fonts.extraBold,
     color: "#1a1a4e",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-
-  modalSubtitle: {
-    fontSize: 14,
-    color: "#6b7280",
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 24,
-  },
-
-  label: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#374151",
-    marginBottom: 6,
-    marginTop: 8,
-  },
-
-  modalInput: {
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 12,
-    padding: 14,
-    fontSize: 14,
-    color: "#111",
-    backgroundColor: "#f9fafb",
     marginBottom: 4,
   },
-
-  addressInput: {
-    height: 80,
-    textAlignVertical: "top",
+  subtitle: {
+    fontSize: 14,
+    fontFamily: fonts.regular,
+    color: "#6b7280",
+    marginBottom: 24,
   },
-
-  infoBox: {
+  inputWrapper: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#eff6ff",
-    borderRadius: 12,
-    padding: 14,
-    marginTop: 16,
-    marginBottom: 20,
-    gap: 10,
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "#e5e7eb",
+    borderRadius: 14,
+    backgroundColor: "#f8fafc",
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    width: "100%",
   },
-
-  infoText: {
-    fontSize: 12,
-    color: "#1e40af",
-    lineHeight: 18,
+  inputIcon: {
+    marginRight: 10,
+  },
+  input: {
     flex: 1,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontFamily: fonts.regular,
+    color: "#111",
   },
-
-  submitBtn: {
-    backgroundColor: "#1e3a8a",
+  btnOuter: {
+    alignSelf: "center",
+    width: 280,
+  },
+  button: {
     paddingVertical: 16,
     borderRadius: 14,
     alignItems: "center",
+  },
+  buttonText: {
+    color: "#fff",
+    fontFamily: fonts.bold,
+    fontSize: 16,
+  },
+  footer: {
     flexDirection: "row",
-    justifyContent: "center",
+    marginTop: 20,
+  },
+  footerText: {
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: "#6b7280",
+  },
+  footerLink: {
+    fontSize: 13,
+    color: "#1e3a8a",
+    fontFamily: fonts.bold,
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: "#fff",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === "ios" ? 50 : 12,
+    paddingBottom: 12,
+  },
+  modalHeaderContent: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
   },
-
-  submitBtnText: {
-    color: "#fff",
+  modalTitle: {
+    fontSize: 17,
     fontWeight: "700",
-    fontSize: 16,
+    color: "#fff",
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loadingOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#fff",
   },
 });

@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
 
   wordText: {
     fontSize: 32,
-    fontWeight: '800',
+    fontFamily: 'Lato_900Black',
     color: C.white,
     letterSpacing: 2,
     textShadowColor: 'rgba(0,0,0,0.4)',
@@ -361,11 +361,10 @@ const styles = StyleSheet.create({
     textShadowRadius: 12,
   },
 
-  // Smaller than v1 — feels balanced next to the logo
   myPgText: {
     position: 'absolute',
     fontSize: 42,
-    fontWeight: '900',
+    fontFamily: 'Lato_900Black',
     color: C.white,
     letterSpacing: 10,
     textShadowColor: 'rgba(0,0,0,0.5)',
@@ -421,7 +420,7 @@ const styles = StyleSheet.create({
 
   tagline: {
     fontSize: 13,
-    fontWeight: '300',
+    fontFamily: 'Lato_300Light',
     color: C.w85,
     letterSpacing: 1.8,
     textAlign: 'center',

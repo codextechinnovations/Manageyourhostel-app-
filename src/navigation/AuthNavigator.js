@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 
 const LoginScreen = lazy(() => import("../screens/LoginScreen"));
 const SignupScreen = lazy(() => import("../screens/SignupScreen"));
+const PlanExpiredScreen = lazy(() => import("../screens/PlanExpiredScreen"));
 const DashboardScreen = lazy(() => import("../screens/DashboardScreen"));
 const TenantsScreen = lazy(() => import("../screens/TenantsScreen"));
 const AddTenents = lazy(() => import("../screens/tenents/addTenents"));
@@ -64,6 +65,7 @@ export default function AuthNavigator() {
         <Stack.Screen name="Splash" component={SplashScreen} />
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Signup" component={SignupScreen} />
+        <Stack.Screen name="PlanExpired" component={PlanExpiredScreen} />
         <Stack.Screen name="Dashboard" component={DashboardScreen} />
         <Stack.Screen name="Tenents" component={TenantsScreen} />
         <Stack.Screen name="AddTenent" component={AddTenents} />

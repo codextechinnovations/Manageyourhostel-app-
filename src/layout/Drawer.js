@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
+  Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -14,29 +15,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { clearTokens } from "../services/tokenService";
 import { useLanguage } from "../i18n/LanguageContext";
 import { Linking } from "react-native";
-/*
-  ────────────────────────────────────────────────
-  FONT SETUP — add to App.jsx / _layout.jsx:
-
-  import {
-    useFonts,
-    Poppins_400Regular,
-    Poppins_500Medium,
-    Poppins_600SemiBold,
-    Poppins_700Bold,
-    Poppins_800ExtraBold,
-  } from "@expo-google-fonts/poppins";
-
-  const [fontsLoaded] = useFonts({
-    Poppins_400Regular,
-    Poppins_500Medium,
-    Poppins_600SemiBold,
-    Poppins_700Bold,
-    Poppins_800ExtraBold,
-  });
-  ────────────────────────────────────────────────
-*/
-
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
   medium: { fontFamily: "Poppins_500Medium" },
@@ -209,7 +187,14 @@ export default function CustomDrawer({ onClose, navigation }) {
         {/* PG logo + info */}
         <TouchableOpacity onPress={() => navigation.navigate('MyProfile')} style={styles.pgRow}>
           <View style={styles.logoBg}>
-            <PGLogo size={52} borderRadius={12} />
+            {(() => {
+              const currentPG = pgs.find((p) => p._id === selectedId) || pgs[0];
+              return currentPG?.logo ? (
+                <Image source={{ uri: currentPG.logo }} style={styles.headerLogo} />
+              ) : (
+                <PGLogo size={52} borderRadius={12} />
+              );
+            })()}
           </View>
           <View style={styles.pgInfo}>
             <Text style={[styles.pgName, F.bold]} numberOfLines={1}>{pgName || "Your PG"}</Text>
@@ -224,9 +209,16 @@ export default function CustomDrawer({ onClose, navigation }) {
 
       <TouchableOpacity style={styles.pgSelector} onPress={() => setShowPGs(!showPGs)} activeOpacity={0.85}>
         <View style={styles.pgSelectorLeft}>
-          <View style={[styles.menuIconBox, { backgroundColor: "#F0FDF4" }]}>
-            <Ionicons name="business-outline" size={18} color="#10B981" />
-          </View>
+          {(() => {
+            const currentPG = pgs.find((p) => p._id === selectedId) || pgs[0];
+            return currentPG?.logo ? (
+              <Image source={{ uri: currentPG.logo }} style={styles.pgSelectorLogo} />
+            ) : (
+              <View style={[styles.menuIconBox, { backgroundColor: "#F0FDF4" }]}>
+                <Ionicons name="business-outline" size={18} color="#10B981" />
+              </View>
+            );
+          })()}
           <Text style={[styles.pgSelectorText, F.semibold]} numberOfLines={1}>{pgName || "Select PG"}</Text>
         </View>
         <Ionicons name={showPGs ? "chevron-up" : "chevron-down"} size={16} color="#9CA3AF" />
@@ -243,7 +235,11 @@ export default function CustomDrawer({ onClose, navigation }) {
                 onPress={() => handleSelectPG(pg)}
                 activeOpacity={0.8}
               >
-                <View style={[styles.pgOptionDot, { backgroundColor: isSelected ? "#10B981" : "#D1D5DB" }]} />
+                {pg.logo ? (
+                  <Image source={{ uri: pg.logo }} style={styles.pgOptionLogo} />
+                ) : (
+                  <View style={[styles.pgOptionDot, { backgroundColor: isSelected ? "#10B981" : "#D1D5DB" }]} />
+                )}
                 <Text style={[styles.pgOptionText, F.medium, isSelected && styles.pgOptionTextActive]}>
                   {pg.name}
                 </Text>
@@ -430,6 +426,7 @@ const styles = StyleSheet.create({
 
   pgRow: { flexDirection: "row", alignItems: "center", gap: 12, position: "relative", zIndex: 1 },
   logoBg: { padding: 3, backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 16 },
+  headerLogo: { width: 52, height: 52, borderRadius: 12, backgroundColor: "#fff" },
   pgInfo: { flex: 1 },
   pgName: { color: "#fff", fontSize: 15, letterSpacing: -0.3, marginBottom: 4 },
   pgStatusRow: { flexDirection: "row", alignItems: "center", gap: 4 },
@@ -462,6 +459,7 @@ const styles = StyleSheet.create({
   },
   pgSelectorLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
   pgSelectorText: { fontSize: 13, color: "#111827", flex: 1 },
+  pgSelectorLogo: { width: 36, height: 36, borderRadius: 11, backgroundColor: "#F3F4F6" },
 
   /* PG dropdown */
   pgDropdown: {
@@ -475,6 +473,7 @@ const styles = StyleSheet.create({
   },
   pgOptionActive: { backgroundColor: "#F0FDF4" },
   pgOptionDot: { width: 7, height: 7, borderRadius: 4 },
+  pgOptionLogo: { width: 28, height: 28, borderRadius: 8, backgroundColor: "#F3F4F6" },
   pgOptionText: { flex: 1, fontSize: 12, color: "#374151" },
   pgOptionTextActive: { color: "#10B981" },
 

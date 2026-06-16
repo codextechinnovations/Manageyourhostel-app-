@@ -9,7 +9,7 @@ import {
 import { navigate } from "../navigation/RootNavigation";
 
 const API = axios.create({
-  baseURL: "https://api.manageyourpg.com/api",
+  baseURL: " https://impulsive-bert-beardlike.ngrok-free.dev/api",
   timeout: 10000,
 });
 
@@ -73,7 +73,7 @@ API.interceptors.response.use(
         const refreshToken = await getRefreshToken();
 
         const res = await axios.post(
-          "https://api.manageyourpg.com/api/pg-owner/refresh",
+          " https://impulsive-bert-beardlike.ngrok-free.dev/api/pg-owner/refresh",
           { refreshToken }
         );
 
@@ -97,6 +97,22 @@ API.interceptors.response.use(
       } finally {
         isRefreshing = false;
       }
+    }
+
+    if (error.response?.status === 403 && error.response?.data?.code === "SUBSCRIPTION_REQUIRED") {
+      navigate("PlanExpired", { subscription: error.response.data.subscription });
+      const subscriptionError = new Error("SUBSCRIPTION_REQUIRED");
+      subscriptionError.subscriptionHandled = true;
+      subscriptionError.subscription = error.response.data.subscription;
+      return Promise.reject(subscriptionError);
+    }
+
+    if (error.response?.status === 401 && error.response?.data?.code === "SUBSCRIPTION_REQUIRED") {
+      navigate("PlanExpired", { subscription: error.response.data.subscription });
+      const subscriptionError = new Error("SUBSCRIPTION_REQUIRED");
+      subscriptionError.subscriptionHandled = true;
+      subscriptionError.subscription = error.response.data.subscription;
+      return Promise.reject(subscriptionError);
     }
 
     // 🔥 GLOBAL ERROR HANDLER

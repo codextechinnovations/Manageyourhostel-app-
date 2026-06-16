@@ -2,7 +2,7 @@
   "expo": {
     "name": "PG Hub",
     "slug": "mypghubx",
-    "version": "1.0.0",
+    "version": "1.0.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,15 +13,17 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "buildNumber": "8"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
-      "package": "com.manageyourpg.getyourstay"
+      "edgeToEdgeEnabled": false,
+      "package": "com.manageyourpg.getyourstay",
+      "versionCode": 8
     },
     "web": {
       "favicon": "./assets/favicon.png"

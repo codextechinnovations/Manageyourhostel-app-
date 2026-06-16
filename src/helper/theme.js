@@ -1,7 +1,7 @@
 export const fonts = {
-  regular: "Poppins_400Regular",
-  medium: "Poppins_500Medium",
-  semiBold: "Poppins_600SemiBold",
-  bold: "Poppins_700Bold",
-  extraBold: "Poppins_800ExtraBold",
+  regular: "Lato_400Regular",
+  medium: "Lato_400Regular",
+  semiBold: "Lato_700Bold",
+  bold: "Lato_700Bold",
+  extraBold: "Lato_900Black",
 };
