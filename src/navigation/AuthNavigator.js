@@ -46,8 +46,12 @@ const SplashScreen = lazy(() => import("../screens/splash/splashScreen"));
 const BankAccount = lazy(() => import("../screens/bankAccount/index"));
 const AddBankAccount = lazy(() => import("../screens/bankAccount/AddBankAccount"));
 const SendNotice = lazy(() => import("../screens/notice/index"));
+const FoodMenu = lazy(() => import("../screens/foodMenu/index"));
+const EditFoodMenu = lazy(() => import("../screens/foodMenu/EditFoodMenu"));
+const SecurityDeposits = lazy(() => import("../screens/SecurityDepositsScreen"));
 
 const CommingSoon = lazy(() => import("../components/comingsoon"));
+const ImageViewer = lazy(() => import("../screens/ImageViewer"));
 
 
 const Stack = createNativeStackNavigator();
@@ -110,6 +114,11 @@ export default function AuthNavigator() {
 
         <Stack.Screen name="SendNotice" component={SendNotice} />
 
+        <Stack.Screen name="FoodMenu" component={FoodMenu} />
+        <Stack.Screen name="EditFoodMenu" component={EditFoodMenu} />
+        <Stack.Screen name="SecurityDeposits" component={SecurityDeposits} />
+
+        <Stack.Screen name="ImageViewer" component={ImageViewer} />
 
       </Stack.Navigator>
     </Suspense>

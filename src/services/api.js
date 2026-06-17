@@ -7,9 +7,10 @@ import {
   clearTokens
 } from "./tokenService";
 import { navigate } from "../navigation/RootNavigation";
+import { EXPO_PUBLIC_API_URL } from "../../config";
 
 const API = axios.create({
-  baseURL: " https://impulsive-bert-beardlike.ngrok-free.dev/api",
+  baseURL: EXPO_PUBLIC_API_URL ,
   timeout: 10000,
 });
 
@@ -73,7 +74,7 @@ API.interceptors.response.use(
         const refreshToken = await getRefreshToken();
 
         const res = await axios.post(
-          " https://impulsive-bert-beardlike.ngrok-free.dev/api/pg-owner/refresh",
+          `${EXPO_PUBLIC_API_URL}/pg-owner/refresh`,
           { refreshToken }
         );
 

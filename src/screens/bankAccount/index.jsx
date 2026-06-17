@@ -9,6 +9,7 @@ import {
     Image,
     Alert,
     ActivityIndicator,
+    RefreshControl,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Sharing from "expo-sharing";
@@ -25,6 +26,13 @@ const BankAccount = ({ navigation }) => {
     const [bankAccount, setBankAccount] = useState(null);
     
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+
+    const onRefresh = async () => {
+        setRefreshing(true);
+        await fetchBankAccount();
+        setRefreshing(false);
+    };
 
     const fetchBankAccount = async () => {
         try {
@@ -261,7 +269,7 @@ const BankAccount = ({ navigation }) => {
             hideBottom={true}
         >
             <View style={styles.container}>
-                <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+                <ScrollView style={styles.scroll} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
                     {bankAccount ? (
                         <View style={styles.card}>
                             <Text style={styles.cardTitle}>Bank Account Linked</Text>

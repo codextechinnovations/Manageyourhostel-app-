@@ -10,6 +10,7 @@ import {
   Modal,
   ActivityIndicator,
   TextInput,
+  RefreshControl,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -55,6 +56,8 @@ export default function TenantDetailsScreen({ route, navigation }) {
   const [availableRooms, setAvailableRooms] = useState([]);
   const [selectedNewRoom, setSelectedNewRoom] = useState(null);
   const [changingRoom, setChangingRoom] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [expandedSections, setExpandedSections] = useState({
     bank: true,
     parent: false,
@@ -66,6 +69,12 @@ export default function TenantDetailsScreen({ route, navigation }) {
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     navigation.navigate(tab);
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadTenantDetails();
+    setRefreshing(false);
   };
 
   const loadTenantDetails = async () => {
@@ -191,6 +200,17 @@ export default function TenantDetailsScreen({ route, navigation }) {
     const [h, m] = timeStr.split(":");
     const hr = parseInt(h);
     return `${dateFormatted} at ${hr % 12 || 12}:${m} ${hr >= 12 ? "PM" : "AM"}`;
+  };
+
+  const formatPaymentDateTime = (dateStr) => {
+    if (!dateStr) return EMPTY;
+    const d = new Date(dateStr);
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+    const hours = String(d.getHours()).padStart(2, "0");
+    const minutes = String(d.getMinutes()).padStart(2, "0");
+    return `${day}-${month}-${year} (${hours}:${minutes})`;
   };
 
   const getCheckoutDisplay = () => {
@@ -438,7 +458,15 @@ export default function TenantDetailsScreen({ route, navigation }) {
       </View>
 
       <View style={styles.card}>
-        <Text style={[styles.sectionTitle, F.bold]}>Stay Details</Text>
+        <View style={styles.sectionTitleRow}>
+          <Text style={[styles.sectionTitle, F.bold]}>Stay Details</Text>
+          {isEditing && (
+            <TouchableOpacity style={styles.changeRoomChip} onPress={openRoomChange}>
+              <Ionicons name="bed-outline" size={14} color="#1a1a4e" />
+              <Text style={[styles.changeRoomChipText, F.medium]}>Change Room</Text>
+            </TouchableOpacity>
+          )}
+        </View>
         <InfoRow icon="calendar-outline" label="Stay Type" value={isDaily ? "Daily" : "Monthly"} />
         <InfoRow icon="log-in-outline" label="Check-In" value={formatDateTime(tenant.checkinDate, tenant.checkinTime)} />
         <InfoRow icon="log-out-outline" label="Check-Out" value={getCheckoutDisplay()} />
@@ -468,7 +496,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
           <View>
             <Text style={[styles.paymentAmount, F.bold]}>₹{latestPayment.amount || 0}</Text>
             <Text style={[styles.paymentDate, F.regular]}>
-              Paid on {latestPayment.paymentDate || latestPayment.payment_date || EMPTY}
+              Paid on {formatPaymentDateTime(latestPayment.paymentDate || latestPayment.payment_date)}
             </Text>
           </View>
           <View style={styles.successBadge}>
@@ -496,7 +524,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
   return (
     <AppLayout title="Tenant Details" activeTab={activeTab} onTabChange={handleTabChange} showBack={true} navigation={navigation}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
         {/* Top Card */}
         <LinearGradient colors={PRIMARY_GRADIENT} style={styles.topCard}>
           <View style={styles.topRow}>
@@ -509,24 +537,35 @@ export default function TenantDetailsScreen({ route, navigation }) {
                 </Text>
               </View>
             )}
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.name, F.bold]}>{tenant.name || tenant.tenantName}</Text>
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <Text style={[styles.name, F.bold]} numberOfLines={1}>{tenant.name || tenant.tenantName}</Text>
               <Text style={[styles.room, F.regular]}>Room {room?.roomNumber || room?.room_number || EMPTY}</Text>
             </View>
-            <View>
-              <View
-                style={[
-                  styles.activeBadge,
-                  tenantStatus === "notice" ? styles.noticeBadge : tenantStatus === "left" ? styles.vacatedBadge : styles.activeBadge,
-                ]}
-              >
-                <Text style={[styles.badgeText, F.bold]}>
-                  {tenantStatus === "notice" ? "NOTICE" : tenantStatus === "left" ? "VACATED" : tenantStatus.toUpperCase()}
-                </Text>
-              </View>
-              <View style={styles.paidBadge}>
-                <Text style={[styles.badgeText, F.bold]}>{paymentStatus}</Text>
-              </View>
+            <View style={styles.topActions}>
+              {tenantStatus !== "left" && (
+                <TouchableOpacity style={styles.iconCircle} onPress={sendReminder} activeOpacity={0.8}>
+                  <Ionicons name="notifications-outline" size={18} color="#1a1a4e" />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={styles.iconCircle} onPress={() => setShowMenu(true)} activeOpacity={0.8}>
+                <Ionicons name="ellipsis-vertical" size={18} color="#1a1a4e" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.topMetaRow}>
+            <View
+              style={[
+                styles.activeBadge,
+                tenantStatus === "notice" ? styles.noticeBadge : tenantStatus === "left" ? styles.vacatedBadge : styles.activeBadge,
+              ]}
+            >
+              <Text style={[styles.badgeText, F.bold]}>
+                {tenantStatus === "notice" ? "NOTICE" : tenantStatus === "left" ? "VACATED" : tenantStatus.toUpperCase()}
+              </Text>
+            </View>
+            <View style={styles.paidBadge}>
+              <Text style={[styles.badgeText, F.bold]}>{paymentStatus}</Text>
             </View>
           </View>
 
@@ -541,6 +580,17 @@ export default function TenantDetailsScreen({ route, navigation }) {
               <Text style={[styles.labelLight, F.regular]}>Advance</Text>
               <Text style={[styles.amount, F.bold]}>
                 ₹{tenant.advanceAmount || tenant.securityDeposit || tenant.deposit || 0}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.appRow}>
+            <Text style={[styles.appLabel, F.medium]}>Tenant app installed</Text>
+            <View style={[styles.appBadge, tenant.appInstalled ? styles.appBadgeActive : styles.appBadgeInactive]}>
+              <Text style={[styles.appBadgeText, tenant.appInstalled ? styles.appBadgeTextActive : styles.appBadgeTextInactive, F.bold]}>
+                {tenant.appInstalled ? "Active" : "Inactive"}
               </Text>
             </View>
           </View>
@@ -562,67 +612,6 @@ export default function TenantDetailsScreen({ route, navigation }) {
         {screenTab === "payment" && renderPaymentHistory()}
         {screenTab === "activity" && renderActivityLogs()}
 
-        {/* Quick Actions */}
-        {(screenTab === "basic" || screenTab === "payment" || screenTab === "activity") && (
-          <View style={styles.actionsCard}>
-            <Text style={[styles.sectionTitle, F.bold]}>Quick Actions</Text>
-            {tenantStatus !== "left" && (
-              <>
-                <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate("AddPayment", { tenantId: id })}>
-                  <Ionicons name="cash-outline" size={18} color="#fff" />
-                  <Text style={[styles.primaryText, F.semibold]}>Add Payment</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.secondaryBtn} onPress={openRoomChange}>
-                  <Ionicons name="bed-outline" size={18} color="#1a1a4e" />
-                  <Text style={[styles.secondaryText, F.semibold]}>Change Room</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.dangerBtn} onPress={sendReminder}>
-                  <Ionicons name="notifications-outline" size={18} color="#EF4444" />
-                  <Text style={[styles.dangerText, F.semibold]}>Send Reminder</Text>
-                </TouchableOpacity>
-              </>
-            )}
-
-            {tenantStatus === "active" && (
-              <>
-                <TouchableOpacity style={styles.warningBtn} onPress={() => updateStatus("notice_period")}>
-                  <Ionicons name="time-outline" size={18} color="#B45309" />
-                  <Text style={[styles.warningText, F.semibold]}>Mark As Notice Period</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.dangerBtn} onPress={vacateTenant}>
-                  <Ionicons name="person-remove-outline" size={18} color="#EF4444" />
-                  <Text style={[styles.dangerText, F.semibold]}>Vacate Tenant</Text>
-                </TouchableOpacity>
-              </>
-            )}
-
-            {tenantStatus === "notice" && (
-              <>
-                <TouchableOpacity style={styles.primaryBtn} onPress={() => updateStatus("active")}>
-                  <Ionicons name="checkmark-outline" size={18} color="#fff" />
-                  <Text style={[styles.primaryText, F.semibold]}>Mark As Active</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.dangerBtn} onPress={vacateTenant}>
-                  <Ionicons name="person-remove-outline" size={18} color="#EF4444" />
-                  <Text style={[styles.dangerText, F.semibold]}>Vacate Tenant</Text>
-                </TouchableOpacity>
-              </>
-            )}
-
-            {tenantStatus === "left" && (
-              <>
-                <TouchableOpacity style={styles.primaryBtn} onPress={() => updateStatus("active")}>
-                  <Ionicons name="checkmark-outline" size={18} color="#fff" />
-                  <Text style={[styles.primaryText, F.semibold]}>Mark As Active</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.warningBtn} onPress={() => updateStatus("notice_period")}>
-                  <Ionicons name="time-outline" size={18} color="#B45309" />
-                  <Text style={[styles.warningText, F.semibold]}>Mark As Notice Period</Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
-        )}
       </ScrollView>
 
       {/* Edit / Save Bar */}
@@ -647,6 +636,34 @@ export default function TenantDetailsScreen({ route, navigation }) {
           )}
         </View>
       )}
+
+      {/* Three-dot Menu Modal */}
+      <Modal visible={showMenu} transparent animationType="fade">
+        <TouchableOpacity style={styles.menuOverlay} onPress={() => setShowMenu(false)} activeOpacity={1}>
+          <View style={styles.menuContainer}>
+            {tenantStatus === "active" && (
+              <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenu(false); updateStatus("notice_period"); }}>
+                <Ionicons name="time-outline" size={18} color="#B45309" />
+                <Text style={[styles.menuItemText, F.semibold]}>Mark as Notice Period</Text>
+              </TouchableOpacity>
+            )}
+
+            {(tenantStatus === "notice" || tenantStatus === "left") && (
+              <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenu(false); updateStatus("active"); }}>
+                <Ionicons name="checkmark-outline" size={18} color="#16A34A" />
+                <Text style={[styles.menuItemText, F.semibold]}>Mark as Active</Text>
+              </TouchableOpacity>
+            )}
+
+            {tenantStatus !== "left" && (
+              <TouchableOpacity style={[styles.menuItem, styles.menuItemDanger]} onPress={() => { setShowMenu(false); vacateTenant(); }}>
+                <Ionicons name="person-remove-outline" size={18} color="#EF4444" />
+                <Text style={[styles.menuItemText, styles.menuItemTextDanger, F.semibold]}>Vacate Tenant</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Full Image Modal */}
       <Modal visible={!!showImage} transparent>
@@ -842,6 +859,75 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 16,
     marginTop: 2,
+  },
+  appRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  appLabel: {
+    color: "#E0E7FF",
+    fontSize: 13,
+  },
+  appBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  appBadgeActive: {
+    backgroundColor: "#22C55E",
+  },
+  appBadgeInactive: {
+    backgroundColor: "rgba(255,255,255,0.2)",
+  },
+  appBadgeText: {
+    fontSize: 11,
+    color: "#fff",
+    letterSpacing: 0.5,
+  },
+  appBadgeTextActive: {
+    color: "#fff",
+  },
+  appBadgeTextInactive: {
+    color: "#fff",
+  },
+  topActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255,255,255,0.95)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  topMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+  },
+  sectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  changeRoomChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#F3F4F6",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  changeRoomChipText: {
+    fontSize: 12,
+    color: "#1a1a4e",
   },
 
   /* Screen Tabs */
@@ -1043,13 +1129,6 @@ const styles = StyleSheet.create({
   },
 
   /* Buttons */
-  actionsCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 16,
-    marginHorizontal: 16,
-    marginBottom: 16,
-  },
   primaryBtn: {
     backgroundColor: "#1a1a4e",
     padding: 14,
@@ -1064,49 +1143,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 14,
   },
-  secondaryBtn: {
-    backgroundColor: "#F3F4F6",
-    padding: 14,
-    borderRadius: 14,
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginBottom: 10,
-  },
-  secondaryText: {
-    color: "#1a1a4e",
-    fontSize: 14,
-  },
-  warningBtn: {
-    backgroundColor: "#FEF3C7",
-    padding: 14,
-    borderRadius: 14,
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginBottom: 10,
-  },
-  warningText: {
-    color: "#B45309",
-    fontSize: 14,
-  },
-  dangerBtn: {
-    backgroundColor: "#FFF5F5",
-    padding: 14,
-    borderRadius: 14,
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginBottom: 10,
-  },
-  dangerText: {
-    color: "#EF4444",
-    fontSize: 14,
-  },
-
   /* Edit Bar */
   editBar: {
     position: "absolute",
@@ -1156,6 +1192,42 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: "#fff",
     fontSize: 15,
+  },
+
+  /* Menu */
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "flex-start",
+    alignItems: "flex-end",
+    paddingTop: 110,
+    paddingRight: 16,
+  },
+  menuContainer: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    paddingVertical: 8,
+    minWidth: 210,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  menuItemText: {
+    fontSize: 14,
+    color: "#111827",
+  },
+  menuItemDanger: {},
+  menuItemTextDanger: {
+    color: "#EF4444",
   },
 
   /* Modal */

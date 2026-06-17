@@ -147,7 +147,8 @@ export default function LoginScreen({ navigation }) {
         password,
       });
 
-      const { accessToken, refreshToken, owner, pgs } = res;
+      const responseData = res?.data || {};
+      const { accessToken, refreshToken, owner, pgs } = responseData;
 
       await setTokens(accessToken, refreshToken);
 

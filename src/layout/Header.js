@@ -1,5 +1,6 @@
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { safeParse } from "../helper/safeParse";
 import { LinearGradient } from "expo-linear-gradient";
 import { PRIMARY_GRADIENT } from "../helper/color";
 import { useEffect, useState } from "react";
@@ -22,7 +23,7 @@ export default function Header({
     const loadOwner = async () => {
       const owner = await AsyncStorage.getItem("owner");
       if (owner) {
-        const parsed = JSON.parse(owner);
+        const parsed = safeParse(owner, null);
         setOwnerId(parsed.id);
       }
     };

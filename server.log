@@ -1,0 +1,6 @@
+◇ injecting env (16) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+MongoDB Connected
+Server running on port 5000
+127.0.0.1 - - [17/Jun/2026:04:58:06 +0000] "GET /api/food-menu?pgId=test HTTP/1.1" 401 31 "-" "curl/8.13.0"
+127.0.0.1 - - [17/Jun/2026:04:58:07 +0000] "GET /api/bank-accounts?pgId=test HTTP/1.1" 401 31 "-" "curl/8.13.0"
+127.0.0.1 - - [17/Jun/2026:04:58:07 +0000] "GET /api/notifications?userId=test HTTP/1.1" 401 31 "-" "curl/8.13.0"

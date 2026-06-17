@@ -81,6 +81,28 @@ export default function SupportScreen({ navigation }) {
           <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
         </TouchableOpacity>
 
+        {/* FOOD MENU */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => navigation.navigate("FoodMenu")}
+          activeOpacity={0.9}
+        >
+          <View style={styles.cardLeft}>
+            <View style={[styles.iconBox, { backgroundColor: "#FCE7F3" }]}>
+              <Ionicons name="fast-food-outline" size={22} color="#DB2777" />
+            </View>
+
+            <View>
+              <Text style={styles.title}>Food Menu</Text>
+              <Text style={styles.desc}>
+                Manage weekly breakfast, lunch & dinner
+              </Text>
+            </View>
+          </View>
+
+          <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+        </TouchableOpacity>
+
         {/* OPTIONAL EXTRA (VERY USEFUL) */}
         <TouchableOpacity
           style={styles.card}

@@ -7,6 +7,7 @@ import {
   TextInput,
   StyleSheet,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -16,6 +17,7 @@ import AppLayout from "../../layout/AppLayout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
+import { safeParse } from "../../helper/safeParse";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -57,6 +59,7 @@ export default function ExpensesScreen({ navigation }) {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [pgName, setPgName] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -67,13 +70,19 @@ export default function ExpensesScreen({ navigation }) {
     const loadPG = async () => {
       const storedName = await AsyncStorage.getItem("pgs");
       if (!storedName) return null;
-      const pgs = JSON.parse(storedName);
+      const pgs = safeParse(storedName, []);
       setPgName(pgs[0].name);
     };
     loadPG();
   }, []);
 
   /* ---------------- LOAD EXPENSES ---------------- */
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadExpenses();
+    setRefreshing(false);
+  };
+
   const loadExpenses = async () => {
     try {
       setLoading(true);
@@ -184,7 +193,7 @@ export default function ExpensesScreen({ navigation }) {
       onTabChange={handleTabChange}
       navigation={navigation}
     >
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
 
         {/* ── Summary Cards ── */}
         <View style={styles.summaryRow}>

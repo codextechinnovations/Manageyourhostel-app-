@@ -20,6 +20,7 @@ import { Picker } from "@react-native-picker/picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
+import { safeParse } from "../../helper/safeParse";
 
 const CheckinRequest = () => {
     const navigation = useNavigation();
@@ -50,7 +51,7 @@ const CheckinRequest = () => {
         try {
             setLoading(true);
             const owner = await AsyncStorage.getItem("owner");
-            const parsedOwner = JSON.parse(owner);
+            const parsedOwner = safeParse(owner, null);
 
             const res = await API.get(
                 `tenantRequest/owner-requests/${parsedOwner.id}`
@@ -250,7 +251,7 @@ const availableRooms = roomData.filter((room) => {
 
         try {
             const owner = await AsyncStorage.getItem("owner");
-            const parsedOwner = JSON.parse(owner);
+            const parsedOwner = safeParse(owner, null);
 
             const currentMonth = new Date().toLocaleString("en-IN", {
                 month: "long",

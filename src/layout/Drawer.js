@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { safeParse } from "../helper/safeParse";
 import Svg, { Defs, LinearGradient as SvgGrad, Stop, Rect, Polygon, Text as SvgText, ClipPath } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { clearTokens } from "../services/tokenService";
@@ -130,7 +131,7 @@ export default function CustomDrawer({ onClose, navigation }) {
       const storedPGs = await AsyncStorage.getItem("pgs");
       const currentId = await AsyncStorage.getItem("pg_id");
       if (storedPGs) {
-        const parsed = JSON.parse(storedPGs);
+        const parsed = safeParse(storedPGs, []);
         setPgs(parsed);
         setSelectedId(currentId);
         const current = parsed.find((p) => p._id === currentId) || parsed[0];
@@ -263,7 +264,7 @@ export default function CustomDrawer({ onClose, navigation }) {
 
       {/* ══════════ PG SWITCH ══════════ */}
 
-      <MenuItem icon="pizza-outline" label="Food Menu" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("CoomingSoon")} />
+      <MenuItem icon="pizza-outline" label="Food Menu" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("FoodMenu")} /> 
       <MenuItem icon="sparkles-outline" label="Cleaning And Pest Control" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("CoomingSoon")} />
       <MenuItem icon="camera-outline" label="CCTV" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("CoomingSoon")} />
       <MenuItem icon="camera-outline" label="Expenses" color="#8B5CF6" bg="#F5F3FF" onPress={() => navigate("Expenses")} />

@@ -33,6 +33,11 @@ export default function AddRoomScreen({ navigation }) {
     { label: "Double", capacity: 2 },
     { label: "Triple", capacity: 3 },
     { label: "Four", capacity: 4 },
+    { label: "Five", capacity: 5 },
+    { label: "Six", capacity: 6 },
+    { label: "Seven", capacity: 7 },
+    { label: "Eight", capacity: 8 },
+    { label: "Nine", capacity: 9 },
   ];
 
   const handleTabChange = (tab) => {

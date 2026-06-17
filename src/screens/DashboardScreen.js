@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   Modal,
   Image,
+  Alert,
+  RefreshControl,
 } from "react-native";
 import { useState, useCallback, useEffect } from "react";
 import { useFocusEffect } from "@react-navigation/native";
@@ -19,6 +21,7 @@ import { registerForPushNotificationsAsync } from "../utils/notifications";
 import API from "../services/api";
 import { getPgId } from "../helper/pgHelper";
 import { useLanguage } from "../i18n/LanguageContext";
+import { safeParse } from "../helper/safeParse";
 
 
 const F = {
@@ -45,6 +48,7 @@ export default function DashboardScreen({ navigation }) {
   const [selectedPG,     setSelectedPG]     = useState(null);
   const [activeTab,      setActiveTab]      = useState("Dashboard");
   const [collectedPct,   setCollectedPct]   = useState(0);
+  const [refreshing,     setRefreshing]     = useState(false);
 
   const handleTabChange = (tab) => { setActiveTab(tab); navigation.navigate(tab); };
 
@@ -56,7 +60,7 @@ useEffect(() => { registerForPushNotificationsAsync(); }, []);
       const storedPGs   = await AsyncStorage.getItem("pgs");
       const selectedId  = await AsyncStorage.getItem("pg_id");
       if (!storedPGs) return;
-      const parsed  = JSON.parse(storedPGs);
+      const parsed  = safeParse(storedPGs, []);
       const sel     = parsed.find((p) => p._id === selectedId) || parsed[0];
       setSelectedPG(sel || parsed[0]);
     } catch (e) { 
@@ -87,6 +91,13 @@ useEffect(() => { registerForPushNotificationsAsync(); }, []);
         },
       ]
     );
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadDashboardData();
+    await loadPG();
+    setRefreshing(false);
   };
 
   const loadDashboardData = async () => {
@@ -150,7 +161,7 @@ const fmt = (n) => {
       navigation={navigation}
       drawerMovement={setDrawerOpen}
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 36 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
 
         {/* ══════════ HERO CARD ══════════ */}
         {selectedPG && (

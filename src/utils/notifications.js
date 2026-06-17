@@ -4,6 +4,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../services/api";
+import { safeParse } from "../helper/safeParse";
 
 const PLATFORM = Platform.OS === "ios" ? "ios" : "android";
 
@@ -44,7 +45,7 @@ async function syncPushTokenWithBackend(token) {
     const ownerString = await AsyncStorage.getItem("owner");
     if (!ownerString) return;
 
-    const owner = JSON.parse(ownerString);
+    const owner = safeParse(ownerString, null);
     if (!owner?._id) return;
 
     await API.post("/notifications/push-token", {
@@ -64,7 +65,7 @@ export async function unregisterPushToken(token) {
     const ownerString = await AsyncStorage.getItem("owner");
     if (!ownerString) return;
 
-    const owner = JSON.parse(ownerString);
+    const owner = safeParse(ownerString, null);
     if (!owner?._id) return;
 
     await API.delete("/notifications/push-token", {

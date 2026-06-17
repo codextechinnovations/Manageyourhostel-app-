@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import * as Print from "expo-print";
@@ -14,6 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
+import { safeParse } from "../../helper/safeParse";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -287,7 +289,7 @@ export default function ReportsScreen({ navigation }) {
     const loadPG = async () => {
       const storedName = await AsyncStorage.getItem("pgs");
       if (storedName) {
-        const pgs = JSON.parse(storedName);
+        const pgs = safeParse(storedName, []);
         setPgName(pgs[0]?.name || "My PG");
       }
     };

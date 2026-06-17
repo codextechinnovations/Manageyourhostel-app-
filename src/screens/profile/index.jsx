@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  RefreshControl,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
@@ -38,6 +39,7 @@ export default function ProfileScreen({ navigation }) {
   const [pg, setPg] = useState([]);
   const [selectedPG, setSelectedPG] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editName, setEditName] = useState("");
@@ -69,6 +71,12 @@ export default function ProfileScreen({ navigation }) {
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     navigation.navigate(tab);
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+    setRefreshing(false);
   };
 
   const loadData = async () => {
@@ -302,7 +310,7 @@ export default function ProfileScreen({ navigation }) {
       showBack={true}
       hideBottom
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
         {/* ══════════ PROFILE HEADER ══════════ */}
         <LinearGradient colors={PRIMARY_GRADIENT} style={styles.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
           <View style={styles.headerDecor1} />

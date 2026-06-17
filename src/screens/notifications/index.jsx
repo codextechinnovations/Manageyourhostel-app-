@@ -5,10 +5,12 @@ import {
     FlatList,
     StyleSheet,
     TouchableOpacity,
+    RefreshControl,
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppLayout from "../../layout/AppLayout";
+import { safeParse } from "../../helper/safeParse";
 import { db } from "../../../firebase";
 
 import {
@@ -30,6 +32,7 @@ export default function NotificationScreen({ navigation }) {
     const [notifications, setNotifications] = useState([]);
     const [ownerId, setOwnerId] = useState(null);
     const [activeTab, setActiveTab] = useState("Notifications");
+    const [refreshing, setRefreshing] = useState(false);
 
     const handleTabChange = (tab) => {
         setActiveTab(tab);
@@ -37,17 +40,23 @@ export default function NotificationScreen({ navigation }) {
     };
 
     /* 🔥 LOAD OWNER */
-    useEffect(() => {
-        const loadOwner = async () => {
-            const owner = await AsyncStorage.getItem("owner");
-            if (owner) {
-                const parsed = JSON.parse(owner);
-                setOwnerId(parsed.id);
-            }
-        };
+    const loadOwner = async () => {
+        const owner = await AsyncStorage.getItem("owner");
+        if (owner) {
+            const parsed = safeParse(owner, null);
+            setOwnerId(parsed?.id || null);
+        }
+    };
 
+    useEffect(() => {
         loadOwner();
     }, []);
+
+    const onRefresh = async () => {
+        setRefreshing(true);
+        await loadOwner();
+        setRefreshing(false);
+    };
 
     /* 🔥 FETCH NOTIFICATIONS */
     useEffect(() => {
@@ -188,6 +197,7 @@ export default function NotificationScreen({ navigation }) {
                         renderItem={renderItem}
                         contentContainerStyle={{ padding: 16 }}
                         showsVerticalScrollIndicator={false}
+                        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}
                     />
                 </>
 

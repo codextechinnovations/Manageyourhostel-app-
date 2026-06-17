@@ -26,7 +26,7 @@ import { fonts } from "../helper/theme";
 
 const { width } = Dimensions.get("window");
 const PRIMARY_GRADIENT = ["#1a1a4e", "#2d2d7e", "#1e3a8a"];
-const API_BASE_URL = " https://impulsive-bert-beardlike.ngrok-free.dev/api";
+const API_BASE_URL = "https://api.manageyourpg.com/api";
 
 function WaveBottom() {
   return (

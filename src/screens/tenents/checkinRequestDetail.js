@@ -9,6 +9,7 @@ import {
   Modal,
   TextInput,
   Alert,
+  RefreshControl,
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import { Ionicons, FontAwesome5, MaterialIcons } from "@expo/vector-icons";
@@ -16,6 +17,7 @@ import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getPgId } from "../../helper/pgHelper";
+import { safeParse } from "../../helper/safeParse";
 
 const CheckinRequestDetail = ({ route, navigation }) => {
   const { request } = route.params;
@@ -24,55 +26,63 @@ const CheckinRequestDetail = ({ route, navigation }) => {
   const [bankAccount, setBankAccount] = useState(null);
   const [approveModal, setApproveModal] = useState(false);
   const [rejectModal, setRejectModal] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [selectedRoom, setSelectedRoom] = useState("");
   const [rent, setRent] = useState("");
   const [advance, setAdvance] = useState("");
 
+  const fetchRooms = async () => {
+    try {
+      const pgId = await getPgId();
+      if (!pgId) return;
+
+      const res = await API.get(`/rooms?pgId=${pgId}`);
+      let roomData = [];
+
+      if (res && res.data) {
+        if (res.data.data && Array.isArray(res.data.data)) {
+          roomData = res.data.data;
+        } else if (Array.isArray(res.data)) {
+          roomData = res.data;
+        }
+      }
+      const availableRooms = roomData.filter((room) => {
+        const occupied = room.occupiedBeds || room.occupied_beds || 0;
+        const capacity = room.capacity || 1;
+        return room.isAvailable !== false && occupied < capacity;
+      });
+      setRooms(availableRooms);
+    } catch (err) {
+      console.log("Failed to fetch rooms:", err);
+    }
+  };
+
+  const fetchBankAccount = async () => {
+    try {
+      const pgId = await getPgId();
+      if (!pgId) return;
+
+      const res = await API.get(`/bank-accounts?pgId=${pgId}`);
+
+      if (res && res.data && res.data.data) {
+        setBankAccount(res.data.data);
+      } else if (res && res.data && typeof res.data === "object") {
+        setBankAccount(res.data);
+      }
+    } catch (err) {
+      console.log("Failed to fetch bank account:", err);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchRooms();
+    await fetchBankAccount();
+    setRefreshing(false);
+  };
+
   useEffect(() => {
-    const fetchRooms = async () => {
-      try {
-        const pgId = await getPgId();
-        if (!pgId) return;
-
-        const res = await API.get(`/rooms?pgId=${pgId}`);
-        let roomData = [];
-
-        if (res && res.data) {
-          if (res.data.data && Array.isArray(res.data.data)) {
-            roomData = res.data.data;
-          } else if (Array.isArray(res.data)) {
-            roomData = res.data;
-          }
-        }
-        const availableRooms = roomData.filter((room) => {
-          const occupied = room.occupiedBeds || room.occupied_beds || 0;
-          const capacity = room.capacity || 1;
-          return room.isAvailable !== false && occupied < capacity;
-        });
-        setRooms(availableRooms);
-      } catch (err) {
-        console.log("Failed to fetch rooms:", err);
-      }
-    };
-
-    const fetchBankAccount = async () => {
-      try {
-        const pgId = await getPgId();
-        if (!pgId) return;
-
-        const res = await API.get(`/bank-accounts?pgId=${pgId}`);
-
-        if (res && res.data && res.data.data) {
-          setBankAccount(res.data.data);
-        } else if (res && res.data && typeof res.data === "object") {
-          setBankAccount(res.data);
-        }
-      } catch (err) {
-        console.log("Failed to fetch bank account:", err);
-      }
-    };
-
     fetchRooms();
     fetchBankAccount();
   }, []);
@@ -175,7 +185,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
 
     try {
       const owner = await AsyncStorage.getItem("owner");
-      const parsedOwner = JSON.parse(owner);
+      const parsedOwner = safeParse(owner, null);
 
       const currentMonth = new Date().toLocaleString("en-IN", {
         month: "long",
@@ -224,7 +234,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
   const rejectRequest = async () => {
     try {
       const owner = await AsyncStorage.getItem("owner");
-      const parsedOwner = JSON.parse(owner);
+      const parsedOwner = safeParse(owner, null);
       let owner_id = parsedOwner.id;
       await API.put(`tenantRequest/request/${request._id}`, {
         status: "REJECTED",
@@ -277,6 +287,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         style={styles.container}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}
       >
         {/* ── PROFILE HEADER ── */}
         <View style={styles.profileCard}>

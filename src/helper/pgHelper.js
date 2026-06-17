@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { safeParse } from "./safeParse";
 
 export const getPgId = async () => {
   try {
@@ -15,7 +16,7 @@ export const getPgDetails = async () => {
     const pgs = await AsyncStorage.getItem("pgs");
     const pgId = await AsyncStorage.getItem("pg_id");
     if (pgs) {
-      const parsed = JSON.parse(pgs);
+      const parsed = safeParse(pgs, []);
       const current = parsed.find(p => p._id === pgId) || parsed[0];
       return current;
     }

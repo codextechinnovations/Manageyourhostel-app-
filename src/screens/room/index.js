@@ -9,6 +9,7 @@ import {
   LayoutAnimation,
   UIManager,
   Platform,
+  RefreshControl,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -31,6 +32,7 @@ export default function RoomsScreen({ navigation }) {
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedRoomId, setExpandedRoomId] = useState(null); // NEW: Track expanded card
+  const [refreshing, setRefreshing] = useState(false);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -38,6 +40,12 @@ export default function RoomsScreen({ navigation }) {
   };
 
   const filters = ["All", "Vacant", "Partial", "Occupied"];
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadRooms();
+    setRefreshing(false);
+  };
 
   const loadRooms = async () => {
     try {
@@ -127,7 +135,7 @@ export default function RoomsScreen({ navigation }) {
       onTabChange={handleTabChange}
       navigation={navigation}
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
 
         {/* Summary Cards */}
         <View style={styles.summaryRow}>

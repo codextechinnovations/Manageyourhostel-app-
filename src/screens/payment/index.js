@@ -7,6 +7,7 @@ import {
   TextInput,
   StyleSheet,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -16,6 +17,7 @@ import AppLayout from "../../layout/AppLayout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
+import { safeParse } from "../../helper/safeParse";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -59,6 +61,10 @@ export default function PaymentsScreen({ navigation }) {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [stayFilter, setStayFilter] = useState("All");
   const [tenantsData, setTenantsData] = useState([]);
+  const [showMonthDropdown, setShowMonthDropdown] = useState(false);
+  const [showYearDropdown, setShowYearDropdown] = useState(false);
+  const [pendingFilter, setPendingFilter] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [loading, setLoading] = useState(true);
 
@@ -67,12 +73,19 @@ export default function PaymentsScreen({ navigation }) {
     navigation.navigate(tab);
   };
 
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+    await loadPGName();
+    setRefreshing(false);
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
       const pgId = await getPgId();
       if (!pgId) { setLoading(false); return; }
-      let url = `/payments?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`;
+      let url = `/payments/summary?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`;
       if (stayFilter !== "All") {
         const typeParam = stayFilter === "Daily Stay" ? "daily" : "monthly";
         url += `&stayType=${typeParam}`;
@@ -80,6 +93,7 @@ export default function PaymentsScreen({ navigation }) {
       const res = await API.get(url);
       let paymentsData = [];
       if (res?.data?.data && Array.isArray(res.data.data)) paymentsData = res.data.data;
+      else if (res?.data?.tenants && Array.isArray(res.data.tenants)) paymentsData = res.data.tenants;
       else if (res?.data && Array.isArray(res.data)) paymentsData = res.data;
       setTenantsData(paymentsData);
     } catch (e) {
@@ -100,15 +114,15 @@ export default function PaymentsScreen({ navigation }) {
   const loadPGName = async () => {
     const storedName = await AsyncStorage.getItem("pgs");
     if (!storedName) return;
-    const pgs = JSON.parse(storedName);
+    const pgs = safeParse(storedName, []);
     setPgAddress(pgs[0]?.address || "");
     setPgName(pgs[0]?.name || "My PG");
   };
 
-  const totalCollected = tenantsData.reduce((sum, t) => sum + t.totalPaid, 0);
-  const totalPending = tenantsData.reduce((sum, t) => sum + (t.balance > 0 ? t.balance : 0), 0);
-  const paidCount = tenantsData.filter((t) => t.balance <= 0).length;
-  const dueCount = tenantsData.filter((t) => t.balance > 0).length;
+  const totalCollected = (tenantsData || []).reduce((sum, t) => sum + (t.totalPaid || 0), 0);
+  const totalPending = (tenantsData || []).reduce((sum, t) => sum + ((t.balance || 0) > 0 ? t.balance : 0), 0);
+  const paidCount = (tenantsData || []).filter((t) => (t.balance || 0) <= 0).length;
+  const dueCount = (tenantsData || []).filter((t) => (t.balance || 0) > 0).length;
 
   const exportReport = async () => {
     const rows = tenantsData.map((t) => `
@@ -445,15 +459,16 @@ export default function PaymentsScreen({ navigation }) {
             <tr><th>Description</th><th>Amount</th></tr>
           </thead>
           <tbody>
-            <tr><td>Monthly Rent – Room ${roomNo}</td><td>₹${rent.toLocaleString()}</td></tr>
-            <tr><td style="color:#6b7280;">Maintenance Charge</td><td style="color:#16a34a;">Included</td></tr>
-            <tr><td style="color:#6b7280;">Electricity / Water</td><td style="color:#16a34a;">Included</td></tr>
-            <tr><td>Late Payment Fee</td><td>₹0</td></tr>
-            <tr><td>Discount</td><td>₹0</td></tr>
-            <tr class="divider-row"><td>Subtotal</td><td>₹${rent.toLocaleString()}</td></tr>
+            <tr><td>Monthly Rent – Room ${roomNo}</td><td>₹${(rent || 0).toLocaleString()}</td></tr>
+            <tr><td>Advance / Deposit</td><td>₹${(tenant.advanceAmount || tenant.deposit || 0).toLocaleString()}</td></tr>
+            <tr class="divider-row"><td>Subtotal</td><td>₹${(rent || 0).toLocaleString()}</td></tr>
             <tr>
-              <td style="font-weight:700;">Amount Paid</td>
-              <td style="color:#16a34a; font-weight:800;">₹${paid.toLocaleString()}</td>
+              <td style="color:#16a34a; font-weight:800;">Paid</td>
+              <td style="color:#16a34a; font-weight:800;">₹${(paid || 0).toLocaleString()}</td>
+            </tr>
+            <tr>
+              <td style="color:${balance > 0 ? '#dc2626' : '#16a34a'}; font-weight:800;">${balance > 0 ? 'Balance Due' : 'Advance Balance'}</td>
+              <td style="color:${balance > 0 ? '#dc2626' : '#16a34a'}; font-weight:800;">₹${(balance || 0).toLocaleString()}</td>
             </tr>
             <tr>
               <td style="font-weight:700;">Balance Due</td>
@@ -468,7 +483,7 @@ export default function PaymentsScreen({ navigation }) {
             <div class="total-label">Total Amount Paid</div>
             <div class="total-words">${numberToWords(paid)}</div>
           </div>
-          <div class="total-amount">Rs. ${paid.toLocaleString()}.00</div>
+          <div class="total-amount">Rs. ${(paid || 0).toLocaleString()}.00</div>
         </div>
 
         <!-- TRANSACTION DETAILS -->
@@ -539,9 +554,11 @@ export default function PaymentsScreen({ navigation }) {
     await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: "Share Receipt" });
   };
 
-  const filteredTenants = tenantsData.filter((t) =>
-    (t.name || t.tenantName || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredTenants = tenantsData.filter((t) => {
+    const matchesSearch = (t.name || t.tenantName || "").toLowerCase().includes(search.toLowerCase());
+    const matchesPending = pendingFilter ? (t.balance || 0) > 0 : true;
+    return matchesSearch && matchesPending;
+  });
 
   if (loading) {
     return (
@@ -555,7 +572,74 @@ export default function PaymentsScreen({ navigation }) {
 
   return (
     <AppLayout title="Payments" activeTab={activeTab} onTabChange={handleTabChange} navigation={navigation}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
+
+        {/* Month & Year Dropdown Filters */}
+        <View style={styles.filterRow}>
+          <View style={styles.filterCol}>
+            <Text style={styles.selectorLabel}>Month</Text>
+            <TouchableOpacity
+              style={[styles.dropdown, showMonthDropdown && styles.dropdownActive]}
+              onPress={() => {
+                setShowMonthDropdown(!showMonthDropdown);
+                setShowYearDropdown(false);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.dropdownText}>{MONTHS[selectedMonth - 1]}</Text>
+              <Ionicons name={showMonthDropdown ? "chevron-up" : "chevron-down"} size={16} color="#64748B" />
+            </TouchableOpacity>
+            {showMonthDropdown && (
+              <View style={styles.dropdownMenu}>
+                {MONTHS.map((m, i) => (
+                  <TouchableOpacity
+                    key={m}
+                    style={[styles.dropdownItem, i === MONTHS.length - 1 && styles.dropdownItemLast]}
+                    onPress={() => {
+                      setSelectedMonth(i + 1);
+                      setShowMonthDropdown(false);
+                    }}
+                  >
+                    <Text style={[styles.dropdownItemText, selectedMonth === i + 1 && styles.dropdownItemTextActive]}>{m}</Text>
+                    {selectedMonth === i + 1 && <Ionicons name="checkmark" size={16} color="#1a1a4e" />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+
+          <View style={styles.filterCol}>
+            <Text style={styles.selectorLabel}>Year</Text>
+            <TouchableOpacity
+              style={[styles.dropdown, showYearDropdown && styles.dropdownActive]}
+              onPress={() => {
+                setShowYearDropdown(!showYearDropdown);
+                setShowMonthDropdown(false);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.dropdownText}>{selectedYear}</Text>
+              <Ionicons name={showYearDropdown ? "chevron-up" : "chevron-down"} size={16} color="#64748B" />
+            </TouchableOpacity>
+            {showYearDropdown && (
+              <View style={styles.dropdownMenu}>
+                {YEARS.map((y, i) => (
+                  <TouchableOpacity
+                    key={y}
+                    style={[styles.dropdownItem, i === YEARS.length - 1 && styles.dropdownItemLast]}
+                    onPress={() => {
+                      setSelectedYear(y);
+                      setShowYearDropdown(false);
+                    }}
+                  >
+                    <Text style={[styles.dropdownItemText, selectedYear === y && styles.dropdownItemTextActive]}>{y}</Text>
+                    {selectedYear === y && <Ionicons name="checkmark" size={16} color="#1a1a4e" />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        </View>
 
         {/* Summary Cards */}
         <View style={styles.summaryRow}>
@@ -566,44 +650,28 @@ export default function PaymentsScreen({ navigation }) {
                 <Ionicons name="checkmark" size={14} color="#10B981" />
               </View>
             </View>
-            <Text style={styles.summaryAmount}>₹{totalCollected.toLocaleString()}</Text>
+            <Text style={styles.summaryAmount}>₹{(totalCollected || 0).toLocaleString()}</Text>
             <Text style={styles.summaryCount}>{paidCount} tenants</Text>
           </View>
 
-          <View style={[styles.summaryCard, styles.summaryCardRed]}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setPendingFilter((p) => !p)}
+            style={[
+              styles.summaryCard,
+              styles.summaryCardRed,
+              pendingFilter && styles.summaryCardRedActive,
+            ]}
+          >
             <View style={styles.summaryTopRow}>
               <Text style={[styles.summaryLabel, { color: "#EF4444" }]}>PENDING</Text>
               <View style={[styles.summaryIconBg, { backgroundColor: "#FEF2F2" }]}>
                 <Ionicons name="time-outline" size={14} color="#EF4444" />
               </View>
             </View>
-            <Text style={[styles.summaryAmount, { color: "#EF4444" }]}>₹{totalPending.toLocaleString()}</Text>
+            <Text style={[styles.summaryAmount, { color: "#EF4444" }]}>₹{(totalPending || 0).toLocaleString()}</Text>
             <Text style={[styles.summaryCount, { color: "#EF4444" }]}>{dueCount} tenants</Text>
-          </View>
-        </View>
-
-        {/* Month Selector */}
-        <View style={styles.selectorWrapper}>
-          <Text style={styles.selectorLabel}>Month</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {MONTHS.map((m, i) => (
-              <TouchableOpacity key={i} onPress={() => setSelectedMonth(i + 1)} style={[styles.chip, selectedMonth === i + 1 && styles.chipActive]}>
-                <Text style={[styles.chipText, selectedMonth === i + 1 && styles.chipTextActive]}>{m}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Year Selector */}
-        <View style={styles.selectorWrapper}>
-          <Text style={styles.selectorLabel}>Year</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {YEARS.map((y) => (
-              <TouchableOpacity key={y} onPress={() => setSelectedYear(y)} style={[styles.chip, selectedYear === y && styles.chipActive]}>
-                <Text style={[styles.chipText, selectedYear === y && styles.chipTextActive]}>{y}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          </TouchableOpacity>
         </View>
 
         {/* Stay Type Filter */}
@@ -645,7 +713,15 @@ export default function PaymentsScreen({ navigation }) {
 
         {/* Section Header */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>RECENT {stayFilter !== "All" ? `(${stayFilter})` : ""}</Text>
+          <Text style={styles.sectionTitle}>
+            {pendingFilter ? "PENDING TENANTS" : "RECENT"}
+            {stayFilter !== "All" && !pendingFilter ? ` (${stayFilter})` : ""}
+          </Text>
+          {pendingFilter && (
+            <TouchableOpacity onPress={() => setPendingFilter(false)} style={styles.clearFilterBtn}>
+              <Text style={styles.clearFilterText}>Show All</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Empty State */}
@@ -693,7 +769,7 @@ export default function PaymentsScreen({ navigation }) {
                 </View>
                 <View style={styles.cardRight}>
                   <Text style={[styles.cardAmount, { color: isPaid ? "#10B981" : "#EF4444" }]}>
-                    ₹{(isPaid ? t.totalPaid : t.balance).toLocaleString()}
+                    ₹{((isPaid ? t.totalPaid : t.balance) || 0).toLocaleString()}
                   </Text>
                   <View style={[styles.badge, isPaid ? styles.badgePaid : styles.badgeDue]}>
                     <Text style={[styles.badgeText, isPaid ? styles.badgeTextPaid : styles.badgeTextDue]}>
@@ -722,18 +798,77 @@ const styles = StyleSheet.create({
   summaryCard: { flex: 1, borderRadius: 18, padding: 16, borderWidth: 1.5 },
   summaryCardGreen: { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" },
   summaryCardRed: { backgroundColor: "#FFF5F5", borderColor: "#FECACA" },
+  summaryCardRedActive: { backgroundColor: "#FEE2E2", borderColor: "#EF4444", borderWidth: 2 },
   summaryTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   summaryLabel: { fontSize: 10, fontWeight: "700", color: "#10B981", letterSpacing: 0.8 },
   summaryIconBg: { backgroundColor: "#DCFCE7", borderRadius: 20, width: 26, height: 26, alignItems: "center", justifyContent: "center" },
   summaryAmount: { fontSize: 22, fontWeight: "800", color: "#111827", marginBottom: 2 },
   summaryCount: { fontSize: 12, color: "#10B981", fontWeight: "500" },
 
-  selectorWrapper: { marginBottom: 8 },
   selectorLabel: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 6, marginLeft: 4 },
-  chip: { paddingHorizontal: 16, paddingVertical: 8, marginRight: 8, borderRadius: 12, backgroundColor: "#F3F4F6" },
-  chipActive: { backgroundColor: "#1a1a4e" },
-  chipText: { fontSize: 14, color: "#374151", fontWeight: "500" },
-  chipTextActive: { color: "#fff", fontWeight: "700" },
+
+  filterRow: {
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  filterCol: {
+    flex: 1,
+  },
+  dropdown: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  dropdownActive: {
+    borderColor: "#1a1a4e",
+  },
+  dropdownText: {
+    fontSize: 14,
+    color: "#111827",
+    fontWeight: "600",
+  },
+  dropdownMenu: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    marginTop: 6,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  dropdownItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+  },
+  dropdownItemLast: {
+    borderBottomWidth: 0,
+  },
+  dropdownItemText: {
+    fontSize: 14,
+    color: "#374151",
+  },
+  dropdownItemTextActive: {
+    color: "#1a1a4e",
+    fontWeight: "700",
+  },
 
   stayFilterContainer: { flexDirection: "row", backgroundColor: "#F3F4F6", borderRadius: 16, padding: 4, marginVertical: 16, elevation: 2 },
   stayFilterBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 12, borderRadius: 12, marginHorizontal: 2 },
@@ -752,6 +887,17 @@ const styles = StyleSheet.create({
 
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   sectionTitle: { fontSize: 12, fontWeight: "800", color: "#111827", letterSpacing: 1 },
+  clearFilterBtn: {
+    backgroundColor: "#F3F4F6",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  clearFilterText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#374151",
+  },
 
   emptyState: { alignItems: "center", justifyContent: "center", paddingVertical: 40 },
   emptyText: { fontSize: 14, fontWeight: "600", color: "#9CA3AF", marginTop: 10 },
