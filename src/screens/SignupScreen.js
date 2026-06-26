@@ -1,16 +1,14 @@
+import { showAlert } from "../services/alertService";
 import React from "react";
-import {
-  View,
+import { View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   Modal,
   Platform,
-  Dimensions,
-} from "react-native";
+  Dimensions } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -87,9 +85,9 @@ export default function SignupScreen({ navigation }) {
   const handleChange = (key, value) => setForm({ ...form, [key]: value });
 
   const handleSignup = async () => {
-    if (!form.name) return Alert.alert("Error", "Name is required");
-    if (!form.email) return Alert.alert("Error", "Email is required");
-    if (!form.phone) return Alert.alert("Error", "Phone number is required");
+    if (!form.name) return showAlert("Error", "Name is required");
+    if (!form.email) return showAlert("Error", "Email is required");
+    if (!form.phone) return showAlert("Error", "Phone number is required");
 
     try {
       setLoading(true);
@@ -101,7 +99,7 @@ export default function SignupScreen({ navigation }) {
         address: "N/A",
       });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         "Notification Failed",
         error.response?.data?.message || "Could not send notification. Please try again."
       );

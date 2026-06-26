@@ -5,11 +5,15 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
+  Linking,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
+
+const ADMIN_WHATSAPP_NUMBER = "9741821179";
+const ADMIN_WHATSAPP_FULL = `91${ADMIN_WHATSAPP_NUMBER}`;
 
 export default function SupportScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState("Support");
@@ -19,11 +23,34 @@ export default function SupportScreen({ navigation }) {
     navigation.navigate(tab);
   };
 
+  const openWhatsApp = async () => {
+    const message = encodeURIComponent(
+      "Hi, I need support with ManageYourPG app."
+    );
+    const urls = [
+      `whatsapp://send?phone=${ADMIN_WHATSAPP_FULL}&text=${message}`,
+      `https://wa.me/${ADMIN_WHATSAPP_FULL}?text=${message}`,
+    ];
+
+    for (const url of urls) {
+      try {
+        const supported = await Linking.canOpenURL(url);
+        if (supported) {
+          await Linking.openURL(url);
+          return;
+        }
+      } catch (err) {
+        console.log("WhatsApp open error:", err);
+      }
+    }
+  };
+
   return (
     <AppLayout
       title="Support"
       activeTab={activeTab}
       onTabChange={handleTabChange}
+      navigation={navigation}
     >
       <ScrollView showsVerticalScrollIndicator={false}>
 
@@ -59,6 +86,28 @@ export default function SupportScreen({ navigation }) {
           <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
         </TouchableOpacity>
 
+        {/* WHATSAPP SUPPORT */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={openWhatsApp}
+          activeOpacity={0.9}
+        >
+          <View style={styles.cardLeft}>
+            <View style={[styles.iconBox, { backgroundColor: "#DCFCE7" }]}>
+              <Ionicons name="logo-whatsapp" size={24} color="#25D366" />
+            </View>
+
+            <View>
+              <Text style={styles.title}>WhatsApp Support</Text>
+              <Text style={styles.desc}>
+                Chat with us on WhatsApp
+              </Text>
+            </View>
+          </View>
+
+          <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+        </TouchableOpacity>
+
         {/* CONTACT / RAISE REQUEST */}
         <TouchableOpacity
           style={styles.card}
@@ -74,28 +123,6 @@ export default function SupportScreen({ navigation }) {
               <Text style={styles.title}>Raise a Request</Text>
               <Text style={styles.desc}>
                 Submit your issue and we’ll get back to you
-              </Text>
-            </View>
-          </View>
-
-          <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-        </TouchableOpacity>
-
-        {/* FOOD MENU */}
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => navigation.navigate("FoodMenu")}
-          activeOpacity={0.9}
-        >
-          <View style={styles.cardLeft}>
-            <View style={[styles.iconBox, { backgroundColor: "#FCE7F3" }]}>
-              <Ionicons name="fast-food-outline" size={22} color="#DB2777" />
-            </View>
-
-            <View>
-              <Text style={styles.title}>Food Menu</Text>
-              <Text style={styles.desc}>
-                Manage weekly breakfast, lunch & dinner
               </Text>
             </View>
           </View>

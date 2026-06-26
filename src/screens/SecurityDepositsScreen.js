@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
+  Image,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
@@ -126,11 +127,15 @@ export default function SecurityDepositsScreen({ navigation }) {
                 activeOpacity={0.85}
               >
                 <View style={styles.cardLeft}>
-                  <View style={styles.avatar}>
-                    <Text style={[styles.avatarText, F.bold]}>
-                      {(t.name || "T").slice(0, 2).toUpperCase()}
-                    </Text>
-                  </View>
+                  {t.userPhoto ? (
+                    <Image source={{ uri: t.userPhoto }} style={styles.avatarPhoto} />
+                  ) : (
+                    <View style={styles.avatar}>
+                      <Text style={[styles.avatarText, F.bold]}>
+                        {(t.name || "T").slice(0, 2).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
                   <View>
                     <Text style={[styles.tenantName, F.semibold]}>{t.name || t.tenantName}</Text>
                     <Text style={[styles.tenantRoom, F.regular]}>Room {t.roomNumber || t.room_number || "—"}</Text>
@@ -207,13 +212,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: "#1a1a4e",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: 14,
+  },
+  avatarPhoto: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    marginRight: 14,
   },
   avatarText: {
     color: "#fff",

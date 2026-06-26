@@ -23,7 +23,7 @@
       },
       "edgeToEdgeEnabled": false,
       "package": "com.manageyourpg.getyourstay",
-      "versionCode": 8
+      "versionCode": 9
     },
     "web": {
       "favicon": "./assets/favicon.png"

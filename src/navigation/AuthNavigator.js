@@ -10,27 +10,30 @@ const TenantsScreen = lazy(() => import("../screens/TenantsScreen"));
 const AddTenents = lazy(() => import("../screens/tenents/addTenents"));
 const TenentDetail = lazy(() => import("../screens/tenents/TenentDetail"));
 const CheckinRequest = lazy(() => import("../screens/tenents/checkinRequest"));
-const CheckinRequestDetail = lazy(() => import("../screens/tenents/checkinRequestDetail"));
+const CheckinRequestDetail = lazy(
+  () => import("../screens/tenents/checkinRequestDetail"),
+);
 
-
-
-// Room 
+// Room
 const Room = lazy(() => import("../screens/room/index"));
 const AddRoom = lazy(() => import("../screens/room/Addroom"));
 const RoomDetail = lazy(() => import("../screens/room/detail"));
+const RoomManagement = lazy(
+  () => import("../screens/room/RoomManagementScreen"),
+);
 
-// Payment 
+// Payment
 const Payment = lazy(() => import("../screens/payment/index"));
 const AddPayment = lazy(() => import("../screens/payment/add"));
 
-// Expenses 
+// Expenses
 
 const Expenses = lazy(() => import("../screens/expenses/index"));
 const AddExpenses = lazy(() => import("../screens/expenses/add"));
 
 const Reports = lazy(() => import("../screens/reports/index"));
 
-// Support 
+// Support
 
 const Support = lazy(() => import("../screens/support/index"));
 const Request = lazy(() => import("../screens/support/raisearequiest"));
@@ -42,21 +45,39 @@ const AgentChat = lazy(() => import("../screens/support/chatwithagent"));
 const MyProfile = lazy(() => import("../screens/profile/index"));
 const EditProfile = lazy(() => import("../screens/profile/edit"));
 const Notification = lazy(() => import("../screens/notifications/index"));
-const SplashScreen = lazy(() => import("../screens/splash/splashScreen"));
 const BankAccount = lazy(() => import("../screens/bankAccount/index"));
-const AddBankAccount = lazy(() => import("../screens/bankAccount/AddBankAccount"));
+const AddBankAccount = lazy(
+  () => import("../screens/bankAccount/AddBankAccount"),
+);
 const SendNotice = lazy(() => import("../screens/notice/index"));
 const FoodMenu = lazy(() => import("../screens/foodMenu/index"));
 const EditFoodMenu = lazy(() => import("../screens/foodMenu/EditFoodMenu"));
-const SecurityDeposits = lazy(() => import("../screens/SecurityDepositsScreen"));
+const SecurityDeposits = lazy(
+  () => import("../screens/SecurityDepositsScreen"),
+);
+const CreditHistory = lazy(() => import("../screens/wallet/CreditHistoryScreen"));
+const IdCardGenerator = lazy(
+  () => import("../screens/idCard/IdCardGeneratorScreen"),
+);
+const RentAgreement = lazy(
+  () => import("../screens/documents/RentAgreementScreen"),
+);
+const TenantApplicationForm = lazy(
+  () => import("../screens/documents/TenantApplicationFormScreen"),
+);
+const TenantDocuments = lazy(
+  () => import("../screens/documents/TenantDocumentsScreen"),
+);
+const PropertyRules = lazy(
+  () => import("../screens/documents/PropertyRulesScreen"),
+);
 
 const CommingSoon = lazy(() => import("../components/comingsoon"));
 const ImageViewer = lazy(() => import("../screens/ImageViewer"));
 
-
 const Stack = createNativeStackNavigator();
 
-export default function AuthNavigator() {
+export default function AuthNavigator({ initialRouteName = "Login" }) {
   return (
     <Suspense
       fallback={
@@ -65,8 +86,10 @@ export default function AuthNavigator() {
         </View>
       }
     >
-      <Stack.Navigator initialRouteName="Login" screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Splash" component={SplashScreen} />
+      <Stack.Navigator
+        initialRouteName={initialRouteName}
+        screenOptions={{ headerShown: false }}
+      >
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Signup" component={SignupScreen} />
         <Stack.Screen name="PlanExpired" component={PlanExpiredScreen} />
@@ -75,15 +98,17 @@ export default function AuthNavigator() {
         <Stack.Screen name="AddTenent" component={AddTenents} />
         <Stack.Screen name="TenentDetail" component={TenentDetail} />
         <Stack.Screen name="CheckinRequest" component={CheckinRequest} />
-        <Stack.Screen name="CheckinRequestDetail" component={CheckinRequestDetail} />
-
-
+        <Stack.Screen
+          name="CheckinRequestDetail"
+          component={CheckinRequestDetail}
+        />
 
         {/* Room  */}
 
         <Stack.Screen name="Room" component={Room} />
         <Stack.Screen name="AddRoom" component={AddRoom} />
         <Stack.Screen name="RoomDetail" component={RoomDetail} />
+        <Stack.Screen name="RoomManagement" component={RoomManagement} />
 
         {/* Payment  */}
 
@@ -117,9 +142,14 @@ export default function AuthNavigator() {
         <Stack.Screen name="FoodMenu" component={FoodMenu} />
         <Stack.Screen name="EditFoodMenu" component={EditFoodMenu} />
         <Stack.Screen name="SecurityDeposits" component={SecurityDeposits} />
+        <Stack.Screen name="CreditHistory" component={CreditHistory} />
+        <Stack.Screen name="IdCardGenerator" component={IdCardGenerator} />
+        <Stack.Screen name="RentAgreement" component={RentAgreement} />
+        <Stack.Screen name="TenantApplicationForm" component={TenantApplicationForm} />
+        <Stack.Screen name="TenantDocuments" component={TenantDocuments} />
+        <Stack.Screen name="PropertyRules" component={PropertyRules} />
 
         <Stack.Screen name="ImageViewer" component={ImageViewer} />
-
       </Stack.Navigator>
     </Suspense>
   );

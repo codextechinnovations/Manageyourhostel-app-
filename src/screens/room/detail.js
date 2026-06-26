@@ -1,3 +1,4 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState, useCallback } from "react";
 import {
   View,
@@ -5,13 +6,13 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   TextInput,
   Linking,
   Share,
   Image,
   RefreshControl,
+  Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -44,7 +45,19 @@ const SHARING_OPTIONS = [
   { label: "Nine", capacity: 9 },
 ];
 
-const FLOOR_OPTIONS = ["Ground Floor", "1st Floor", "2nd Floor", "3rd Floor", "4th Floor", "5th Floor"];
+const FLOOR_OPTIONS = [
+  "Ground Floor",
+  "1st Floor",
+  "2nd Floor",
+  "3rd Floor",
+  "4th Floor",
+  "5th Floor",
+  "6th Floor",
+  "7th Floor",
+  "8th Floor",
+  "9th Floor",
+  "10th Floor",
+];
 
 export default function RoomDetailsScreen({ route, navigation }) {
   const { id } = route.params;
@@ -72,6 +85,11 @@ export default function RoomDetailsScreen({ route, navigation }) {
   };
 
   const loadRoomDetails = async () => {
+    if (!id) {
+      showAlert("Error", "Room ID is missing");
+      navigation.goBack();
+      return;
+    }
     try {
       setLoading(true);
       const res = await API.get(`/rooms/${id}`);
@@ -89,7 +107,9 @@ export default function RoomDetailsScreen({ route, navigation }) {
         floor: r.floor || "Ground Floor",
         type: capitalize(r.type || r.roomType || "single"),
         capacity: String(r.capacity || 1),
-        rentPerBed: String(r.rentPerBed || r.rent_per_bed || r.monthlyRent || 0),
+        rentPerBed: String(
+          r.rentPerBed || r.rent_per_bed || r.monthlyRent || 0,
+        ),
         dailyRent: String(r.dailyRent || 0),
       });
     } catch (e) {
@@ -102,7 +122,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
   useFocusEffect(
     useCallback(() => {
       loadRoomDetails();
-    }, [id])
+    }, [id]),
   );
 
   const capitalize = (s) => {
@@ -123,7 +143,9 @@ export default function RoomDetailsScreen({ route, navigation }) {
     if (!phone) return;
     const clean = phone.replace(/\D/g, "");
     const url = `https://wa.me/+91${clean}`;
-    Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open WhatsApp"));
+    Linking.openURL(url).catch(() =>
+      showAlert("Error", "Could not open WhatsApp"),
+    );
   };
 
   const handleShareRoom = async () => {
@@ -153,7 +175,9 @@ export default function RoomDetailsScreen({ route, navigation }) {
         floor: editForm.floor,
         type: editForm.type.toLowerCase(),
         roomType: editForm.type.toLowerCase(),
-        capacity: selected ? selected.capacity : parseInt(editForm.capacity) || 1,
+        capacity: selected
+          ? selected.capacity
+          : parseInt(editForm.capacity) || 1,
         rentPerBed: parseFloat(editForm.rentPerBed) || 0,
         dailyRent: parseFloat(editForm.dailyRent) || 0,
       };
@@ -161,10 +185,10 @@ export default function RoomDetailsScreen({ route, navigation }) {
       await API.put(`/rooms/${id}`, payload);
       setIsEditing(false);
       loadRoomDetails();
-      Alert.alert("Success", "Room details updated");
+      showAlert("Success", "Room details updated");
     } catch (e) {
       console.log("Save room error:", e);
-      Alert.alert("Error", "Failed to update room details");
+      showAlert("Error", "Failed to update room details");
     } finally {
       setSaving(false);
     }
@@ -185,18 +209,20 @@ export default function RoomDetailsScreen({ route, navigation }) {
   };
 
   const markRoomVacant = async () => {
-    Alert.alert("Confirm", "This will mark all tenants as left. Continue?", [
+    showAlert("Confirm", "This will mark all tenants as left. Continue?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Yes",
         onPress: async () => {
           try {
             for (const tenant of tenants) {
-              await API.patch(`/tenants/${tenant._id || tenant.id}/status`, { status: "left" });
+              await API.patch(`/tenants/${tenant._id || tenant.id}/status`, {
+                status: "left",
+              });
             }
             loadRoomDetails();
           } catch (e) {
-            Alert.alert("Error", "Failed to update tenants");
+            showAlert("Error", "Failed to update tenants");
           }
         },
       },
@@ -205,8 +231,16 @@ export default function RoomDetailsScreen({ route, navigation }) {
 
   if (loading) {
     return (
-      <AppLayout title="Room Details" activeTab={activeTab} onTabChange={handleTabChange} showBack={true} navigation={navigation}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <AppLayout
+        title="Room Details"
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        showBack={true}
+        navigation={navigation}
+      >
+        <View
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
           <ActivityIndicator size="large" color="#1a1a4e" />
         </View>
       </AppLayout>
@@ -227,7 +261,15 @@ export default function RoomDetailsScreen({ route, navigation }) {
           onPress={() => setScreenTab(t.key)}
           activeOpacity={0.8}
         >
-          <Text style={[styles.tabText, screenTab === t.key && styles.tabTextActive, F.semibold]}>{t.label}</Text>
+          <Text
+            style={[
+              styles.tabText,
+              screenTab === t.key && styles.tabTextActive,
+              F.semibold,
+            ]}
+          >
+            {t.label}
+          </Text>
           {screenTab === t.key && <View style={styles.tabIndicator} />}
         </TouchableOpacity>
       ))}
@@ -249,7 +291,9 @@ export default function RoomDetailsScreen({ route, navigation }) {
 
       <View style={styles.countPill}>
         <Ionicons name="people-outline" size={14} color="#1a1a4e" />
-        <Text style={[styles.countPillText, F.semibold]}>{filteredTenants.length} Current Tenants</Text>
+        <Text style={[styles.countPillText, F.semibold]}>
+          {filteredTenants.length} Current Tenants
+        </Text>
       </View>
 
       {filteredTenants.map((t) => (
@@ -257,7 +301,10 @@ export default function RoomDetailsScreen({ route, navigation }) {
           <View style={styles.tenantTopRow}>
             <View style={styles.tenantLeft}>
               {t.userPhoto ? (
-                <Image source={{ uri: t.userPhoto }} style={styles.tenantPhoto} />
+                <Image
+                  source={{ uri: t.userPhoto }}
+                  style={styles.tenantPhoto}
+                />
               ) : (
                 <View style={styles.tenantAvatar}>
                   <Text style={[styles.avatarText, F.bold]}>
@@ -267,19 +314,30 @@ export default function RoomDetailsScreen({ route, navigation }) {
               )}
               <View style={styles.tenantInfo}>
                 <View style={styles.nameRow}>
-                  <Text style={[styles.tenantName, F.bold]} numberOfLines={1}>{t.name || t.tenantName}</Text>
-                  {(t.dues || 0) > 0 && <Ionicons name="alert-circle" size={16} color="#F97316" />}
+                  <Text style={[styles.tenantName, F.bold]} numberOfLines={1}>
+                    {t.name || t.tenantName}
+                  </Text>
+                  {(t.dues || 0) > 0 && (
+                    <Ionicons name="alert-circle" size={16} color="#F97316" />
+                  )}
                 </View>
                 <Text style={[styles.tenantRent, F.medium]}>
-                  Rent: {formatCurrency(t.monthlyRent)}/{capitalize(t.stayType || "monthly")}
+                  Rent: {formatCurrency(t.monthlyRent)}/
+                  {capitalize(t.stayType || "monthly")}
                 </Text>
               </View>
             </View>
             <View style={styles.actionBtns}>
-              <TouchableOpacity style={[styles.iconBtn, { backgroundColor: "#FFF7ED" }]} onPress={() => handleCall(t.phone)}>
+              <TouchableOpacity
+                style={[styles.iconBtn, { backgroundColor: "#FFF7ED" }]}
+                onPress={() => handleCall(t.phone)}
+              >
                 <Ionicons name="call-outline" size={18} color="#F97316" />
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.iconBtn, { backgroundColor: "#F0FDF4" }]} onPress={() => handleWhatsApp(t.phone)}>
+              <TouchableOpacity
+                style={[styles.iconBtn, { backgroundColor: "#F0FDF4" }]}
+                onPress={() => handleWhatsApp(t.phone)}
+              >
                 <Ionicons name="logo-whatsapp" size={18} color="#16A34A" />
               </TouchableOpacity>
             </View>
@@ -287,10 +345,22 @@ export default function RoomDetailsScreen({ route, navigation }) {
 
           <View style={styles.duesRow}>
             <View style={styles.duesLabel}>
-              <Text style={[styles.duesText, F.semibold]}>Dues: {formatCurrency(t.dues)}</Text>
-              <Ionicons name="open-outline" size={16} color="#1a1a4e" style={{ marginLeft: 4 }} />
+              <Text style={[styles.duesText, F.semibold]}>
+                Dues: {formatCurrency(t.dues)}
+              </Text>
+              <Ionicons
+                name="open-outline"
+                size={16}
+                color="#1a1a4e"
+                style={{ marginLeft: 4 }}
+              />
             </View>
-            <TouchableOpacity style={styles.duesBtn} onPress={() => navigation.navigate("AddPayment", { tenantId: t._id || t.id })}>
+            <TouchableOpacity
+              style={styles.duesBtn}
+              onPress={() =>
+                navigation.navigate("AddPayment", { tenantId: t._id || t.id })
+              }
+            >
               <Ionicons name="add" size={16} color="#1a1a4e" />
               <Text style={[styles.duesBtnText, F.semibold]}>Dues</Text>
             </TouchableOpacity>
@@ -306,9 +376,19 @@ export default function RoomDetailsScreen({ route, navigation }) {
     for (let i = 0; i < Math.min(capacity, 9); i++) {
       const occupiedBed = i < occupied;
       bedIcons.push(
-        <View key={i} style={[styles.bedIconBox, occupiedBed ? styles.bedOccupied : styles.bedVacant]}>
-          <Ionicons name="bed" size={18} color={occupiedBed ? "#fff" : "#EF4444"} />
-        </View>
+        <View
+          key={i}
+          style={[
+            styles.bedIconBox,
+            occupiedBed ? styles.bedOccupied : styles.bedVacant,
+          ]}
+        >
+          <Ionicons
+            name="bed"
+            size={18}
+            color={occupiedBed ? "#fff" : "#EF4444"}
+          />
+        </View>,
       );
     }
 
@@ -317,8 +397,13 @@ export default function RoomDetailsScreen({ route, navigation }) {
         <View style={styles.infoCard}>
           <View style={styles.infoHeader}>
             <View style={{ flex: 1, marginRight: 12 }}>
-              <Text style={[styles.roomName, F.bold]} numberOfLines={1}>Room {room.roomNumber || room.room_number}</Text>
-              <Text style={[styles.roomMeta, F.medium]}>{capitalize(room.type || room.roomType || "Room")} • {capacity} Beds</Text>
+              <Text style={[styles.roomName, F.bold]} numberOfLines={1}>
+                Room {room.roomNumber || room.room_number}
+              </Text>
+              <Text style={[styles.roomMeta, F.medium]}>
+                {capitalize(room.type || room.roomType || "Room")} • {capacity}{" "}
+                Beds
+              </Text>
             </View>
             <TouchableOpacity style={styles.shareBtn} onPress={handleShareRoom}>
               <Ionicons name="share-outline" size={14} color="#1a1a4e" />
@@ -328,13 +413,20 @@ export default function RoomDetailsScreen({ route, navigation }) {
 
           <View style={styles.infoRowCompact}>
             <View style={styles.bedIconsRowCompact}>{bedIcons}</View>
-            <Text style={[styles.rentCompact, F.bold]}>{formatCurrency(room.rentPerBed || room.rent_per_bed || room.monthlyRent || 0)}/bed</Text>
+            <Text style={[styles.rentCompact, F.bold]}>
+              {formatCurrency(
+                room.rentPerBed || room.rent_per_bed || room.monthlyRent || 0,
+              )}
+              /bed
+            </Text>
           </View>
 
           <View style={styles.infoActionsRow}>
             <View style={styles.occupancyPill}>
               <Ionicons name="bed-outline" size={14} color="#1a1a4e" />
-              <Text style={[styles.occupancyText, F.medium]}>{occupied}/{capacity} Occupied</Text>
+              <Text style={[styles.occupancyText, F.medium]}>
+                {occupied}/{capacity} Occupied
+              </Text>
             </View>
             <TouchableOpacity
               style={styles.addTenantBtn}
@@ -347,16 +439,31 @@ export default function RoomDetailsScreen({ route, navigation }) {
         </View>
 
         <View style={styles.detailsSection}>
-          <TouchableOpacity style={styles.detailsHeader} onPress={() => setDetailsExpanded(!detailsExpanded)} activeOpacity={0.8}>
-            <Text style={[styles.detailsTitle, F.bold]}>Room Renting Details</Text>
+          <TouchableOpacity
+            style={styles.detailsHeader}
+            onPress={() => setDetailsExpanded(!detailsExpanded)}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.detailsTitle, F.bold]}>
+              Room Renting Details
+            </Text>
             <View style={styles.detailsHeaderRight}>
-              <Ionicons name={detailsExpanded ? "chevron-up" : "chevron-down"} size={20} color="#1a1a4e" />
+              <Ionicons
+                name={detailsExpanded ? "chevron-up" : "chevron-down"}
+                size={20}
+                color="#1a1a4e"
+              />
             </View>
           </TouchableOpacity>
 
           {detailsExpanded && (
             <View style={styles.detailsBody}>
-              <DetailField label="Room Name" value={editForm.roomNumber} edit={isEditing} onChange={(v) => setEditForm((p) => ({ ...p, roomNumber: v }))} />
+              <DetailField
+                label="Room Name"
+                value={editForm.roomNumber}
+                edit={isEditing}
+                onChange={(v) => setEditForm((p) => ({ ...p, roomNumber: v }))}
+              />
 
               <View style={styles.fieldRow}>
                 <DetailDropdown
@@ -373,8 +480,14 @@ export default function RoomDetailsScreen({ route, navigation }) {
                   options={SHARING_OPTIONS.map((s) => `${s.label} Sharing`)}
                   onSelect={(v) => {
                     const label = v.replace(" Sharing", "");
-                    const selected = SHARING_OPTIONS.find((s) => s.label === label);
-                    setEditForm((p) => ({ ...p, type: label, capacity: String(selected?.capacity || 1) }));
+                    const selected = SHARING_OPTIONS.find(
+                      (s) => s.label === label,
+                    );
+                    setEditForm((p) => ({
+                      ...p,
+                      type: label,
+                      capacity: String(selected?.capacity || 1),
+                    }));
                   }}
                 />
               </View>
@@ -384,7 +497,9 @@ export default function RoomDetailsScreen({ route, navigation }) {
                   label="Rent/Bed"
                   value={editForm.rentPerBed}
                   edit={isEditing}
-                  onChange={(v) => setEditForm((p) => ({ ...p, rentPerBed: v }))}
+                  onChange={(v) =>
+                    setEditForm((p) => ({ ...p, rentPerBed: v }))
+                  }
                   prefix="₹"
                   keyboardType="numeric"
                 />
@@ -400,15 +515,31 @@ export default function RoomDetailsScreen({ route, navigation }) {
 
               {isEditing ? (
                 <View style={styles.editActions}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
-                    <Text style={[styles.cancelBtnText, F.semibold]}>Cancel</Text>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    onPress={handleCancel}
+                  >
+                    <Text style={[styles.cancelBtnText, F.semibold]}>
+                      Cancel
+                    </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.saveBtn} onPress={handleSaveRoom} disabled={saving}>
-                    {saving ? <ActivityIndicator color="#fff" /> : <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>}
+                  <TouchableOpacity
+                    style={styles.saveBtn}
+                    onPress={handleSaveRoom}
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>
+                    )}
                   </TouchableOpacity>
                 </View>
               ) : (
-                <TouchableOpacity style={styles.editMainBtn} onPress={() => setIsEditing(true)}>
+                <TouchableOpacity
+                  style={styles.editMainBtn}
+                  onPress={() => setIsEditing(true)}
+                >
                   <Text style={[styles.editMainBtnText, F.bold]}>Edit</Text>
                 </TouchableOpacity>
               )}
@@ -419,7 +550,9 @@ export default function RoomDetailsScreen({ route, navigation }) {
         {occupied > 0 && (
           <TouchableOpacity style={styles.vacantBtn} onPress={markRoomVacant}>
             <Ionicons name="person-remove-outline" size={18} color="#EF4444" />
-            <Text style={[styles.vacantText, F.semibold]}>Mark Room as Vacant</Text>
+            <Text style={[styles.vacantText, F.semibold]}>
+              Mark Room as Vacant
+            </Text>
           </TouchableOpacity>
         )}
       </>
@@ -427,21 +560,38 @@ export default function RoomDetailsScreen({ route, navigation }) {
   };
 
   return (
-    <AppLayout title={`Room ${room.roomNumber || room.room_number || ""}`} activeTab={activeTab} onTabChange={handleTabChange} showBack={true} navigation={navigation}>
+    <AppLayout
+      title={`Room ${room.roomNumber || room.room_number || ""}`}
+      activeTab={activeTab}
+      onTabChange={handleTabChange}
+      showBack={true}
+      navigation={navigation}
+    >
       <LinearGradient colors={PRIMARY_GRADIENT} style={styles.headerGradient}>
         <View style={styles.headerContent}>
           <Text style={[styles.headerTitle, F.bold]} numberOfLines={1}>
             Room {room.roomNumber || room.room_number}
           </Text>
           <Text style={[styles.headerSub, F.medium]}>
-            {capitalize(room.type || room.roomType || "Room")} • {capacity} Beds • {occupied}/{capacity} Occupied
+            {capitalize(room.type || room.roomType || "Room")} • {capacity} Beds
+            • {occupied}/{capacity} Occupied
           </Text>
         </View>
       </LinearGradient>
 
       {renderTabs()}
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#1a1a4e"]}
+          />
+        }
+      >
         {screenTab === "tenants" && renderTenantsTab()}
         {screenTab === "details" && renderDetailsTab()}
       </ScrollView>
@@ -480,34 +630,67 @@ function DetailField({ label, value, edit, onChange, prefix, keyboardType }) {
 function DetailDropdown({ label, value, edit, options, onSelect }) {
   const [open, setOpen] = useState(false);
   return (
-    <View style={styles.detailField}>
+    <View style={[styles.detailField, { zIndex: open ? 100 : 1 }]}>
       <Text style={[styles.detailLabel, F.medium]}>{label}</Text>
       {edit ? (
         <View>
-          <TouchableOpacity style={styles.detailInputWrap} onPress={() => setOpen(!open)}>
+          <TouchableOpacity
+            style={styles.detailInputWrap}
+            onPress={() => setOpen(!open)}
+          >
             <Text style={[styles.detailInput, F.regular]} numberOfLines={1}>
               {value || "—"}
             </Text>
-            <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color="#6B7280" />
+            <Ionicons
+              name={open ? "chevron-up" : "chevron-down"}
+              size={16}
+              color="#6B7280"
+            />
           </TouchableOpacity>
-          {open && (
-            <View style={styles.dropdownMenu}>
-              <ScrollView showsVerticalScrollIndicator={true} nestedScrollEnabled={true}>
-                {options.map((opt) => (
-                  <TouchableOpacity
-                    key={opt}
-                    style={styles.dropdownItem}
-                    onPress={() => {
-                      onSelect(opt);
-                      setOpen(false);
-                    }}
-                  >
-                    <Text style={[styles.dropdownItemText, F.regular]} numberOfLines={1}>{opt}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          )}
+
+          <Modal
+            visible={open}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setOpen(false)}
+          >
+            <TouchableOpacity
+              style={styles.dropdownModalOverlay}
+              activeOpacity={1}
+              onPress={() => setOpen(false)}
+            >
+              <View style={styles.dropdownModalContent}>
+                <Text style={[styles.dropdownModalTitle, F.bold]}>
+                  Select {label}
+                </Text>
+                <ScrollView
+                  showsVerticalScrollIndicator={true}
+                  style={{ maxHeight: 320 }}
+                >
+                  {options.map((opt) => (
+                    <TouchableOpacity
+                      key={opt}
+                      style={styles.dropdownModalItem}
+                      onPress={() => {
+                        onSelect(opt);
+                        setOpen(false);
+                      }}
+                    >
+                      <Text
+                        style={[styles.dropdownModalItemText, F.regular]}
+                        numberOfLines={1}
+                      >
+                        {opt}
+                      </Text>
+                      {value === opt && (
+                        <Ionicons name="checkmark" size={18} color="#1a1a4e" />
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            </TouchableOpacity>
+          </Modal>
         </View>
       ) : (
         <View style={styles.detailValueWrap}>
@@ -903,31 +1086,41 @@ const styles = StyleSheet.create({
     color: "#111827",
     marginRight: 2,
   },
-  dropdownMenu: {
-    position: "absolute",
-    top: "100%",
-    left: 0,
-    right: 0,
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 12,
-    marginTop: 4,
-    maxHeight: 180,
-    zIndex: 100,
-    elevation: 5,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+  dropdownModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
   },
-  dropdownItem: {
-    padding: 12,
+  dropdownModalContent: {
+    backgroundColor: "#fff",
+    borderRadius: 18,
+    padding: 16,
+    width: "100%",
+    maxHeight: 420,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  dropdownModalTitle: {
+    fontSize: 16,
+    color: "#111827",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  dropdownModalItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 14,
     borderBottomWidth: 1,
     borderBottomColor: "#F3F4F6",
   },
-  dropdownItemText: {
-    fontSize: 14,
+  dropdownModalItemText: {
+    fontSize: 15,
     color: "#111827",
   },
 

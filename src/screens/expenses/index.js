@@ -18,6 +18,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
 import { safeParse } from "../../helper/safeParse";
+import { getPgLogoBase64, getLogoHtml } from "../../helper/logoHelper";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -58,6 +59,7 @@ export default function ExpensesScreen({ navigation }) {
   const [search, setSearch] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [pgName, setPgName] = useState("");
+  const [logoHtml, setLogoHtml] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -69,9 +71,13 @@ export default function ExpensesScreen({ navigation }) {
   useEffect(() => {
     const loadPG = async () => {
       const storedName = await AsyncStorage.getItem("pgs");
-      if (!storedName) return null;
-      const pgs = safeParse(storedName, []);
-      setPgName(pgs[0].name);
+      const pgId = await getPgId();
+      if (storedName) {
+        const pgs = safeParse(storedName, []);
+        setPgName(pgs[0].name);
+      }
+      const logoBase64 = await getPgLogoBase64(pgId);
+      setLogoHtml(getLogoHtml(logoBase64, 44));
     };
     loadPG();
   }, []);
@@ -169,6 +175,9 @@ export default function ExpensesScreen({ navigation }) {
 
     const html = `
       <html><body style="font-family: Arial; padding: 30px;">
+        <div style="text-align:center; margin-bottom:16px;">
+          ${logoHtml}
+        </div>
         <h2 style="text-align:center; color:#EF4444;">${pgName || "Your PG"}</h2>
         <h3 style="text-align:center;">Monthly Expense Report</h3>
         <hr/>

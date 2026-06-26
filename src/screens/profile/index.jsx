@@ -24,6 +24,12 @@ import * as FileSystem from "expo-file-system/legacy";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
+import {
+  isBiometricAvailable,
+  isBiometricEnabled,
+  setBiometricEnabled,
+  authenticateWithBiometric,
+} from "../../services/biometricAuth";
 
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
@@ -31,6 +37,20 @@ const F = {
   semibold: { fontFamily: "Poppins_600SemiBold" },
   bold: { fontFamily: "Poppins_700Bold" },
   extrabold: { fontFamily: "Poppins_800ExtraBold" },
+};
+
+const formatDate = (dateStr = "") => {
+  if (!dateStr) return "N/A";
+  try {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return "N/A";
+  }
 };
 
 export default function ProfileScreen({ navigation }) {
@@ -61,11 +81,15 @@ export default function ProfileScreen({ navigation }) {
   const [editShortTriple, setEditShortTriple] = useState("");
   const [savingPg, setSavingPg] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricEnabled, setBiometricOn] = useState(false);
+
+  const [subscription, setSubscription] = useState(null);
 
   useFocusEffect(
     useCallback(() => {
       loadData();
-    }, [])
+    }, []),
   );
 
   const handleTabChange = (tab) => {
@@ -101,6 +125,18 @@ export default function ProfileScreen({ navigation }) {
         setPg(parsed);
         const current = parsed.find((p) => p._id === currentPgId) || parsed[0];
         setSelectedPG(current);
+      }
+
+      const supported = await isBiometricAvailable();
+      setBiometricSupported(supported);
+      const enabled = await isBiometricEnabled();
+      setBiometricOn(enabled);
+
+      const subRes = await API.get("/pg-owner/subscription", {
+        timeout: 30000,
+      });
+      if (subRes?.data?.success) {
+        setSubscription(subRes.data.data);
       }
     } catch (err) {
       console.log("Load data error:", err);
@@ -159,7 +195,7 @@ export default function ProfileScreen({ navigation }) {
       if (res.data?.success) {
         const updatedPG = { ...selectedPG, ...res.data.data };
         const updatedPGs = pg.map((p) =>
-          p._id === selectedPG._id ? { ...p, ...updatedPG } : p
+          p._id === selectedPG._id ? { ...p, ...updatedPG } : p,
         );
         setPg(updatedPGs);
         setSelectedPG(updatedPG);
@@ -179,7 +215,10 @@ export default function ProfileScreen({ navigation }) {
     const cameraPerm = await ImagePicker.requestCameraPermissionsAsync();
     const galleryPerm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!cameraPerm.granted || !galleryPerm.granted) {
-      Alert.alert("Permission Required", "Camera & Gallery access needed to upload logo.");
+      Alert.alert(
+        "Permission Required",
+        "Camera & Gallery access needed to upload logo.",
+      );
       return false;
     }
     return true;
@@ -208,7 +247,9 @@ export default function ProfileScreen({ navigation }) {
       }
 
       const uri = result.assets[0].uri;
-      const base64 = await FileSystem.readAsStringAsync(uri, { encoding: "base64" });
+      const base64 = await FileSystem.readAsStringAsync(uri, {
+        encoding: "base64",
+      });
       const mimeType = result.assets[0].mimeType || "image/jpeg";
       const dataUri = `data:${mimeType};base64,${base64}`;
 
@@ -217,7 +258,7 @@ export default function ProfileScreen({ navigation }) {
       if (res.data?.success) {
         const updatedPG = { ...selectedPG, ...res.data.data };
         const updatedPGs = pg.map((p) =>
-          p._id === selectedPG._id ? { ...p, ...updatedPG } : p
+          p._id === selectedPG._id ? { ...p, ...updatedPG } : p,
         );
         setPg(updatedPGs);
         setSelectedPG(updatedPG);
@@ -271,6 +312,40 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
+  const toggleBiometric = async () => {
+    if (!biometricSupported) {
+      Alert.alert(
+        "Not Available",
+        "Fingerprint or face unlock is not set up on this device.",
+      );
+      return;
+    }
+
+    const next = !biometricEnabled;
+    if (next) {
+      const auth = await authenticateWithBiometric(
+        "Confirm fingerprint to enable biometric unlock",
+        "Use passcode",
+      );
+      if (!auth.success) {
+        Alert.alert(
+          "Failed",
+          "Could not verify biometrics. Unlock remains disabled.",
+        );
+        return;
+      }
+    }
+
+    await setBiometricEnabled(next);
+    setBiometricOn(next);
+    Alert.alert(
+      next ? "Enabled" : "Disabled",
+      next
+        ? "Fingerprint unlock has been enabled for this app."
+        : "Fingerprint unlock has been disabled.",
+    );
+  };
+
   const logout = async () => {
     await AsyncStorage.clear();
     navigation.replace("Login");
@@ -291,7 +366,12 @@ export default function ProfileScreen({ navigation }) {
 
   if (loading) {
     return (
-      <AppLayout title="Profile" navigation={navigation} showBack={true} hideBottom>
+      <AppLayout
+        title="Profile"
+        navigation={navigation}
+        showBack={true}
+        hideBottom
+      >
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#1a1a4e" />
         </View>
@@ -310,15 +390,32 @@ export default function ProfileScreen({ navigation }) {
       showBack={true}
       hideBottom
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#1a1a4e"]}
+          />
+        }
+      >
         {/* ══════════ PROFILE HEADER ══════════ */}
-        <LinearGradient colors={PRIMARY_GRADIENT} style={styles.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <LinearGradient
+          colors={PRIMARY_GRADIENT}
+          style={styles.header}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
           <View style={styles.headerDecor1} />
           <View style={styles.headerDecor2} />
 
           <View style={styles.headerTopRow}>
             <View style={styles.avatar}>
-              <Text style={[styles.avatarText, F.bold]}>{owner.name?.slice(0, 2).toUpperCase()}</Text>
+              <Text style={[styles.avatarText, F.bold]}>
+                {owner.name?.slice(0, 2).toUpperCase()}
+              </Text>
             </View>
             <TouchableOpacity style={styles.editBtn} onPress={openEditModal}>
               <Ionicons name="create-outline" size={18} color="#1a1a4e" />
@@ -329,13 +426,23 @@ export default function ProfileScreen({ navigation }) {
           <View style={styles.infoRow}>
             {owner.phone && (
               <View style={styles.infoPill}>
-                <Ionicons name="call-outline" size={12} color="rgba(255,255,255,0.8)" />
-                <Text style={[styles.infoPillText, F.medium]}>{owner.phone}</Text>
+                <Ionicons
+                  name="call-outline"
+                  size={12}
+                  color="rgba(255,255,255,0.8)"
+                />
+                <Text style={[styles.infoPillText, F.medium]}>
+                  {owner.phone}
+                </Text>
               </View>
             )}
             {owner.email && (
               <View style={styles.infoPill}>
-                <Ionicons name="mail-outline" size={12} color="rgba(255,255,255,0.8)" />
+                <Ionicons
+                  name="mail-outline"
+                  size={12}
+                  color="rgba(255,255,255,0.8)"
+                />
                 <Text style={[styles.infoPillText, F.medium]} numberOfLines={1}>
                   {owner.email}
                 </Text>
@@ -344,7 +451,11 @@ export default function ProfileScreen({ navigation }) {
           </View>
           {owner.address ? (
             <View style={styles.addressRow}>
-              <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.7)" />
+              <Ionicons
+                name="location-outline"
+                size={12}
+                color="rgba(255,255,255,0.7)"
+              />
               <Text style={[styles.addressText, F.regular]} numberOfLines={1}>
                 {owner.address}
               </Text>
@@ -354,7 +465,13 @@ export default function ProfileScreen({ navigation }) {
 
         {/* ══════════ STATS CARDS ══════════ */}
         <View style={styles.statsRow}>
-          <StatCard icon="business-outline" value={pg.length} label="Total PGs" color="#1a1a4e" bg="#EFF6FF" />
+          <StatCard
+            icon="business-outline"
+            value={pg.length}
+            label="Total PGs"
+            color="#1a1a4e"
+            bg="#EFF6FF"
+          />
           <StatCard
             icon="checkmark-circle-outline"
             value={pg.filter((p) => p.isVerified).length}
@@ -364,11 +481,97 @@ export default function ProfileScreen({ navigation }) {
           />
         </View>
 
+        {/* ══════════ SUBSCRIPTION ══════════ */}
+        {subscription && (
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View
+                style={[styles.sectionIconBox, { backgroundColor: "#F5F3FF" }]}
+              >
+                <Ionicons name="calendar-outline" size={18} color="#8B5CF6" />
+              </View>
+              <Text style={[styles.sectionTitle, F.bold]}>Subscription</Text>
+              <View
+                style={[
+                  styles.statusBadge,
+                  {
+                    backgroundColor: subscription.isExpired
+                      ? "#FEE2E2"
+                      : subscription.isTrial
+                        ? "#FEF3C7"
+                        : "#DCFCE7",
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusBadgeText,
+                    F.semibold,
+                    {
+                      color: subscription.isExpired
+                        ? "#EF4444"
+                        : subscription.isTrial
+                          ? "#D97706"
+                          : "#16A34A",
+                    },
+                  ]}
+                >
+                  {subscription.isExpired
+                    ? "Expired"
+                    : subscription.isTrial
+                      ? "Trial"
+                      : subscription.plan
+                        ? subscription.plan
+                            .replace("_", " ")
+                            .replace(/\b\w/g, (l) => l.toUpperCase())
+                        : "Active"}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.infoGrid}>
+              <InfoRow
+                icon="play-outline"
+                label="Activation Date"
+                value={formatDate(
+                  subscription.subscriptionStartDate ||
+                    subscription.paidAt ||
+                    subscription.createdAt,
+                )}
+              />
+              <InfoRow
+                icon="flag-outline"
+                label="Subscription End Date"
+                value={formatDate(
+                  subscription.isTrial
+                    ? subscription.trialEndsAt
+                    : subscription.subscriptionEndsAt,
+                )}
+              />
+              {!subscription.isExpired && subscription.daysLeft > 0 && (
+                <InfoRow
+                  icon="time-outline"
+                  label="Days Left"
+                  value={`${subscription.daysLeft} day${
+                    subscription.daysLeft === 1 ? "" : "s"
+                  }`}
+                />
+              )}
+            </View>
+          </View>
+        )}
+
         {/* ══════════ PG SELECTOR ══════════ */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <View style={[styles.sectionIconBox, { backgroundColor: "#F0FDF4" }]}>
-              <Ionicons name="swap-horizontal-outline" size={18} color="#10B981" />
+            <View
+              style={[styles.sectionIconBox, { backgroundColor: "#F0FDF4" }]}
+            >
+              <Ionicons
+                name="swap-horizontal-outline"
+                size={18}
+                color="#10B981"
+              />
             </View>
             <Text style={[styles.sectionTitle, F.bold]}>Switch PG</Text>
           </View>
@@ -385,7 +588,11 @@ export default function ProfileScreen({ navigation }) {
             >
               <Picker.Item label="Select PG" value="" />
               {pg.map((item) => (
-                <Picker.Item key={item._id} label={item.name} value={item._id} />
+                <Picker.Item
+                  key={item._id}
+                  label={item.name}
+                  value={item._id}
+                />
               ))}
             </Picker>
           </View>
@@ -395,11 +602,16 @@ export default function ProfileScreen({ navigation }) {
         {selectedPG && (
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <View style={[styles.sectionIconBox, { backgroundColor: "#EFF6FF" }]}>
+              <View
+                style={[styles.sectionIconBox, { backgroundColor: "#EFF6FF" }]}
+              >
                 <Ionicons name="home-outline" size={18} color="#1a1a4e" />
               </View>
               <Text style={[styles.sectionTitle, F.bold]}>PG Details</Text>
-              <TouchableOpacity style={styles.sectionEditBtn} onPress={openPgEditModal}>
+              <TouchableOpacity
+                style={styles.sectionEditBtn}
+                onPress={openPgEditModal}
+              >
                 <Ionicons name="create-outline" size={16} color="#1a1a4e" />
               </TouchableOpacity>
             </View>
@@ -414,7 +626,10 @@ export default function ProfileScreen({ navigation }) {
               {uploadingLogo ? (
                 <ActivityIndicator size="small" color="#1a1a4e" />
               ) : selectedPG.logo ? (
-                <Image source={{ uri: selectedPG.logo }} style={styles.logoImage} />
+                <Image
+                  source={{ uri: selectedPG.logo }}
+                  style={styles.logoImage}
+                />
               ) : (
                 <View style={styles.logoPlaceholder}>
                   <Ionicons name="business-outline" size={34} color="#9CA3AF" />
@@ -424,26 +639,54 @@ export default function ProfileScreen({ navigation }) {
                 <Ionicons name="camera-outline" size={12} color="#fff" />
               </View>
             </TouchableOpacity>
-            <Text style={[styles.logoHint, F.medium]}>Tap to change PG logo</Text>
+            <Text style={[styles.logoHint, F.medium]}>
+              Tap to change PG logo
+            </Text>
 
             {/* INFO ROWS */}
             <View style={styles.infoGrid}>
-              <InfoRow icon="home-outline" label="PG Name" value={selectedPG.name} />
-              <InfoRow icon="location-outline" label="Address" value={selectedPG.address || "Not provided"} />
-              <InfoRow icon="bed-outline" label="Total Rooms" value={String(selectedPG.totalRooms || "N/A")} />
-              <InfoRow icon="time-outline" label="Rental Type" value={getRentalLabel(selectedPG.rentalType)} />
+              <InfoRow
+                icon="home-outline"
+                label="PG Name"
+                value={selectedPG.name}
+              />
+              <InfoRow
+                icon="location-outline"
+                label="Address"
+                value={selectedPG.address || "Not provided"}
+              />
+              <InfoRow
+                icon="bed-outline"
+                label="Total Rooms"
+                value={String(selectedPG.totalRooms || "N/A")}
+              />
+              <InfoRow
+                icon="time-outline"
+                label="Rental Type"
+                value={getRentalLabel(selectedPG.rentalType)}
+              />
             </View>
 
             {/* RENT PRICING */}
             {selectedPG.longTermRent && (
               <View style={styles.pricingSection}>
                 <Text style={[styles.pricingTitle, F.semibold]}>
-                  <Ionicons name="calendar-outline" size={14} color="#1a1a4e" /> Monthly Rent
+                  <Ionicons name="calendar-outline" size={14} color="#1a1a4e" />{" "}
+                  Monthly Rent
                 </Text>
                 <View style={styles.pricingRow}>
-                  <PricingPill label="Single" value={selectedPG.longTermRent.single || 0} />
-                  <PricingPill label="Double" value={selectedPG.longTermRent.double || 0} />
-                  <PricingPill label="Triple" value={selectedPG.longTermRent.triple || 0} />
+                  <PricingPill
+                    label="Single"
+                    value={selectedPG.longTermRent.single || 0}
+                  />
+                  <PricingPill
+                    label="Double"
+                    value={selectedPG.longTermRent.double || 0}
+                  />
+                  <PricingPill
+                    label="Triple"
+                    value={selectedPG.longTermRent.triple || 0}
+                  />
                 </View>
               </View>
             )}
@@ -454,12 +697,22 @@ export default function ProfileScreen({ navigation }) {
                 selectedPG.shortTermRent.triple > 0) && (
                 <View style={styles.pricingSection}>
                   <Text style={[styles.pricingTitle, F.semibold]}>
-                    <Ionicons name="sunny-outline" size={14} color="#1a1a4e" /> Daily Rent
+                    <Ionicons name="sunny-outline" size={14} color="#1a1a4e" />{" "}
+                    Daily Rent
                   </Text>
                   <View style={styles.pricingRow}>
-                    <PricingPill label="Single" value={selectedPG.shortTermRent.single || 0} />
-                    <PricingPill label="Double" value={selectedPG.shortTermRent.double || 0} />
-                    <PricingPill label="Triple" value={selectedPG.shortTermRent.triple || 0} />
+                    <PricingPill
+                      label="Single"
+                      value={selectedPG.shortTermRent.single || 0}
+                    />
+                    <PricingPill
+                      label="Double"
+                      value={selectedPG.shortTermRent.double || 0}
+                    />
+                    <PricingPill
+                      label="Triple"
+                      value={selectedPG.shortTermRent.triple || 0}
+                    />
                   </View>
                 </View>
               )}
@@ -468,18 +721,73 @@ export default function ProfileScreen({ navigation }) {
             {selectedPG.qrCode && (
               <View style={styles.qrSection}>
                 <Text style={[styles.pricingTitle, F.semibold]}>
-                  <Ionicons name="qr-code-outline" size={14} color="#1a1a4e" /> Check-in QR
+                  <Ionicons name="qr-code-outline" size={14} color="#1a1a4e" />{" "}
+                  Check-in QR
                 </Text>
                 <View style={styles.qrContainer}>
-                  <Image source={{ uri: selectedPG.qrCode }} style={styles.qr} />
+                  <Image
+                    source={{ uri: selectedPG.qrCode }}
+                    style={styles.qr}
+                  />
                 </View>
               </View>
             )}
           </View>
         )}
 
+        {/* ══════════ SECURITY ══════════ */}
+        <View style={styles.securitySection}>
+          <Text style={[styles.sectionTitle, F.semibold]}>Security</Text>
+          <TouchableOpacity
+            style={styles.biometricRow}
+            onPress={toggleBiometric}
+            activeOpacity={0.8}
+            disabled={!biometricSupported}
+          >
+            <View style={styles.biometricLeft}>
+              <Ionicons
+                name={
+                  biometricEnabled ? "finger-print" : "finger-print-outline"
+                }
+                size={22}
+                color={biometricSupported ? "#1a1a4e" : "#9CA3AF"}
+              />
+              <View style={{ marginLeft: 12 }}>
+                <Text style={[styles.biometricTitle, F.semibold]}>
+                  Fingerprint Unlock
+                </Text>
+                <Text style={[styles.biometricSub, F.regular]}>
+                  {biometricSupported
+                    ? biometricEnabled
+                      ? "Enabled"
+                      : "Disabled"
+                    : "Not available on this device"}
+                </Text>
+              </View>
+            </View>
+            <View
+              style={[
+                styles.toggleTrack,
+                biometricEnabled && styles.toggleTrackActive,
+                !biometricSupported && styles.toggleTrackDisabled,
+              ]}
+            >
+              <View
+                style={[
+                  styles.toggleThumb,
+                  biometricEnabled && styles.toggleThumbActive,
+                ]}
+              />
+            </View>
+          </TouchableOpacity>
+        </View>
+
         {/* ══════════ LOGOUT ══════════ */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={logout} activeOpacity={0.85}>
+        <TouchableOpacity
+          style={styles.logoutBtn}
+          onPress={logout}
+          activeOpacity={0.85}
+        >
           <Ionicons name="log-out-outline" size={20} color="#EF4444" />
           <Text style={[styles.logoutText, F.semibold]}>Logout</Text>
         </TouchableOpacity>
@@ -491,13 +799,21 @@ export default function ProfileScreen({ navigation }) {
           <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, F.bold]}>Edit Profile</Text>
-              <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setEditModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setEditModalVisible(false)}
+              >
                 <Ionicons name="close" size={20} color="#6B7280" />
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <InputField label="Name *" value={editName} onChangeText={setEditName} placeholder="Enter name" />
+              <InputField
+                label="Name *"
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Enter name"
+              />
               <InputField
                 label="Phone"
                 value={editPhone}
@@ -530,11 +846,17 @@ export default function ProfileScreen({ navigation }) {
                 textArea
               />
 
-              <TouchableOpacity style={styles.saveBtn} onPress={saveProfile} disabled={saving}>
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={saveProfile}
+                disabled={saving}
+              >
                 {saving ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={[styles.saveBtnText, F.semibold]}>Save Changes</Text>
+                  <Text style={[styles.saveBtnText, F.semibold]}>
+                    Save Changes
+                  </Text>
                 )}
               </TouchableOpacity>
             </ScrollView>
@@ -544,17 +866,28 @@ export default function ProfileScreen({ navigation }) {
 
       {/* ══════════ EDIT PG MODAL ══════════ */}
       <Modal visible={pgEditModalVisible} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.modalContainer}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalContainer}
+        >
           <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, F.bold]}>Edit PG Details</Text>
-              <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setPgEditModalVisible(false)}>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setPgEditModalVisible(false)}
+              >
                 <Ionicons name="close" size={20} color="#6B7280" />
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <InputField label="PG Name" value={editPgName} onChangeText={setEditPgName} placeholder="Enter PG name" />
+              <InputField
+                label="PG Name"
+                value={editPgName}
+                onChangeText={setEditPgName}
+                placeholder="Enter PG name"
+              />
               <InputField
                 label="Address"
                 value={editPgAddress}
@@ -567,32 +900,70 @@ export default function ProfileScreen({ navigation }) {
 
               <Text style={[styles.inputLabel, F.medium]}>Rental Type</Text>
               <View style={styles.pickerWrapper}>
-                <Picker selectedValue={editRentalType} onValueChange={(value) => setEditRentalType(value)} style={styles.picker}>
+                <Picker
+                  selectedValue={editRentalType}
+                  onValueChange={(value) => setEditRentalType(value)}
+                  style={styles.picker}
+                >
                   <Picker.Item label="Long Term Only" value="long_term" />
                   <Picker.Item label="Short Term Only" value="short_term" />
                   <Picker.Item label="Both Long & Short Term" value="both" />
                 </Picker>
               </View>
 
-              <Text style={[styles.sectionFormHeader, F.semibold]}>Monthly Rent (Long Term)</Text>
+              <Text style={[styles.sectionFormHeader, F.semibold]}>
+                Monthly Rent (Long Term)
+              </Text>
               <View style={styles.pricingInputRow}>
-                <PricingInput label="Single" value={editLongSingle} onChangeText={setEditLongSingle} />
-                <PricingInput label="Double" value={editLongDouble} onChangeText={setEditLongDouble} />
-                <PricingInput label="Triple" value={editLongTriple} onChangeText={setEditLongTriple} />
+                <PricingInput
+                  label="Single"
+                  value={editLongSingle}
+                  onChangeText={setEditLongSingle}
+                />
+                <PricingInput
+                  label="Double"
+                  value={editLongDouble}
+                  onChangeText={setEditLongDouble}
+                />
+                <PricingInput
+                  label="Triple"
+                  value={editLongTriple}
+                  onChangeText={setEditLongTriple}
+                />
               </View>
 
-              <Text style={[styles.sectionFormHeader, F.semibold]}>Daily Rent (Short Term)</Text>
+              <Text style={[styles.sectionFormHeader, F.semibold]}>
+                Daily Rent (Short Term)
+              </Text>
               <View style={styles.pricingInputRow}>
-                <PricingInput label="Single" value={editShortSingle} onChangeText={setEditShortSingle} />
-                <PricingInput label="Double" value={editShortDouble} onChangeText={setEditShortDouble} />
-                <PricingInput label="Triple" value={editShortTriple} onChangeText={setEditShortTriple} />
+                <PricingInput
+                  label="Single"
+                  value={editShortSingle}
+                  onChangeText={setEditShortSingle}
+                />
+                <PricingInput
+                  label="Double"
+                  value={editShortDouble}
+                  onChangeText={setEditShortDouble}
+                />
+                <PricingInput
+                  label="Triple"
+                  value={editShortTriple}
+                  onChangeText={setEditShortTriple}
+                />
               </View>
 
-              <TouchableOpacity style={styles.saveBtn} onPress={savePgDetails} disabled={savingPg}>
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={savePgDetails}
+                disabled={savingPg}
+              >
                 {savingPg ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Text style={[styles.saveBtnText, F.semibold]}>Save PG Details</Text>
+                  <Text style={[styles.saveBtnText, F.semibold]}>
+                    Save PG Details
+                  </Text>
                 )}
               </TouchableOpacity>
             </ScrollView>
@@ -658,7 +1029,17 @@ function PricingInput({ label, value, onChangeText }) {
   );
 }
 
-function InputField({ label, value, onChangeText, placeholder, keyboardType, autoCapitalize, multiline, numberOfLines, textArea }) {
+function InputField({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  autoCapitalize,
+  multiline,
+  numberOfLines,
+  textArea,
+}) {
   return (
     <View style={{ marginBottom: 14 }}>
       <Text style={[styles.inputLabel, F.medium]}>{label}</Text>
@@ -863,6 +1244,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    textTransform: "capitalize",
+  },
 
   /* PG Logo */
   logoContainer: {
@@ -1010,119 +1400,77 @@ const styles = StyleSheet.create({
 
   /* Logout */
   logoutBtn: {
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 14,
+    padding: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#FFF5F5",
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: "#FEE2E2",
+    marginTop: 8,
   },
   logoutText: {
     color: "#EF4444",
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: "600",
   },
 
-  /* Modal */
-  modalContainer: {
-    flex: 1,
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.45)",
-    padding: 18,
-  },
-  modalBox: {
-    backgroundColor: "#fff",
-    borderRadius: 22,
-    padding: 20,
-    maxHeight: "92%",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 8,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 18,
-  },
-  modalTitle: {
-    fontSize: 18,
-    color: "#111827",
-  },
-  modalCloseBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: "#F3F4F6",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  /* Inputs */
-  inputLabel: {
-    fontSize: 12,
-    color: "#6B7280",
-    marginBottom: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 12,
-    padding: 13,
-    fontSize: 14,
-    backgroundColor: "#F9FAFB",
-    color: "#111827",
-  },
-  textArea: {
-    height: 80,
-    textAlignVertical: "top",
-  },
-  sectionFormHeader: {
-    fontSize: 13,
-    color: "#374151",
-    marginTop: 16,
-    marginBottom: 10,
-  },
-  pricingInputRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  pricingInputGroup: {
-    flex: 1,
-  },
-  pricingInputLabel: {
-    fontSize: 11,
-    color: "#9CA3AF",
-    marginBottom: 5,
-    textAlign: "center",
-  },
-  pricingInput: {
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 14,
-    backgroundColor: "#F9FAFB",
-    textAlign: "center",
-    color: "#111827",
-  },
-
-  /* Save Button */
-  saveBtn: {
-    backgroundColor: "#1a1a4e",
-    padding: 15,
-    borderRadius: 14,
-    alignItems: "center",
-    marginTop: 24,
+  /* Security / Biometric */
+  securitySection: {
+    marginTop: 8,
     marginBottom: 8,
   },
-  saveBtnText: {
-    color: "#fff",
-    fontSize: 15,
+  biometricRow: {
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  biometricLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  biometricTitle: {
+    fontSize: 14,
+    color: "#111827",
+  },
+  biometricSub: {
+    fontSize: 12,
+    color: "#6B7280",
+    marginTop: 2,
+  },
+  toggleTrack: {
+    width: 46,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#E5E7EB",
+    padding: 2,
+    justifyContent: "center",
+  },
+  toggleTrackActive: {
+    backgroundColor: "#1a1a4e",
+  },
+  toggleTrackDisabled: {
+    backgroundColor: "#F3F4F6",
+  },
+  toggleThumb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#fff",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  toggleThumbActive: {
+    transform: [{ translateX: 20 }],
   },
 });

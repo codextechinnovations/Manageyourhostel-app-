@@ -1,14 +1,12 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState } from "react";
-import {
-  View,
+import { View,
   Text,
   TextInput,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  Alert,
-  ActivityIndicator,
-} from "react-native";
+  ActivityIndicator } from "react-native";
 import { Ionicons, FontAwesome5 } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
@@ -27,6 +25,7 @@ export default function AddRoomScreen({ navigation }) {
   const [dailyRent, setDailyRent] = useState("");
   const [rentType, setRentType] = useState("monthly");
   const [showTypeOptions, setShowTypeOptions] = useState(false);
+  const [showFloorOptions, setShowFloorOptions] = useState(false);
 
   const roomTypes = [
     { label: "Single", capacity: 1 },
@@ -38,6 +37,20 @@ export default function AddRoomScreen({ navigation }) {
     { label: "Seven", capacity: 7 },
     { label: "Eight", capacity: 8 },
     { label: "Nine", capacity: 9 },
+  ];
+
+  const FLOOR_OPTIONS = [
+    "Ground Floor",
+    "1st Floor",
+    "2nd Floor",
+    "3rd Floor",
+    "4th Floor",
+    "5th Floor",
+    "6th Floor",
+    "7th Floor",
+    "8th Floor",
+    "9th Floor",
+    "10th Floor",
   ];
 
   const handleTabChange = (tab) => {
@@ -64,11 +77,15 @@ export default function AddRoomScreen({ navigation }) {
     if (!type) return "Please select room type";
     if (!beds || isNaN(beds)) return "Invalid bed count";
 
-    if (!monthlyRent || isNaN(monthlyRent) || parseFloat(monthlyRent) <= 0)
-      return "Monthly rent amount is required";
+    if (rentType === "monthly") {
+      if (!monthlyRent || isNaN(monthlyRent) || parseFloat(monthlyRent) <= 0)
+        return "Monthly rent amount is required";
+    }
 
-    if (!dailyRent || isNaN(dailyRent) || parseFloat(dailyRent) <= 0)
-      return "Daily rent amount is required";
+    if (rentType === "daily") {
+      if (!dailyRent || isNaN(dailyRent) || parseFloat(dailyRent) <= 0)
+        return "Daily rent amount is required";
+    }
 
     return null;
   };
@@ -76,7 +93,7 @@ export default function AddRoomScreen({ navigation }) {
   const handleAddRoom = async () => {
     const error = validateForm();
     if (error) {
-      Alert.alert("Validation Error", error);
+      showAlert("Validation Error", error);
       return;
     }
 
@@ -91,15 +108,15 @@ export default function AddRoomScreen({ navigation }) {
         type,
         capacity: parseInt(beds),
         rentType,
-        monthlyRent: parseFloat(monthlyRent),
-        dailyRent: parseFloat(dailyRent),
+        monthlyRent: monthlyRent ? parseFloat(monthlyRent) : undefined,
+        dailyRent: dailyRent ? parseFloat(dailyRent) : undefined,
         rentPerBed:
           rentType === "monthly"
             ? parseFloat(monthlyRent)
             : parseFloat(dailyRent),
       });
 
-      Alert.alert("Success", "Room added successfully!", [
+      showAlert("Success", "Room added successfully!", [
         {
           text: "OK",
           onPress: () => navigation.goBack(),
@@ -115,7 +132,12 @@ export default function AddRoomScreen({ navigation }) {
       setRentType("monthly");
     } catch (err) {
       console.log(err);
-      Alert.alert("Error", "Failed to add room. Please try again.");
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        "Failed to add room. Please try again.";
+      showAlert("Error", message);
     } finally {
       setLoading(false);
     }
@@ -186,21 +208,65 @@ export default function AddRoomScreen({ navigation }) {
           </View>
 
           <Text style={styles.label}>Floor Number</Text>
-          <View style={styles.inputWrap}>
+          <TouchableOpacity
+            style={[
+              styles.inputWrap,
+              styles.dropdown,
+              showFloorOptions && styles.dropdownActive,
+            ]}
+            onPress={() => setShowFloorOptions(!showFloorOptions)}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Ionicons
+                name="layers-outline"
+                size={16}
+                color="#94a3b8"
+              />
+              {floor ? (
+                <Text style={{ fontSize: 14, color: "#1e293b", fontWeight: "600" }}>
+                  {floor}
+                </Text>
+              ) : (
+                <Text style={styles.placeholder}>Select floor</Text>
+              )}
+            </View>
             <Ionicons
-              name="layers-outline"
-              size={16}
-              color="#94a3b8"
-              style={styles.inputIcon}
+              name={showFloorOptions ? "chevron-up" : "chevron-down"}
+              size={18}
+              color="#64748b"
             />
-            <TextInput
-              placeholder="e.g. 1st, Ground, Basement"
-              style={styles.input}
-              value={floor}
-              onChangeText={setFloor}
-              placeholderTextColor="#94a3b8"
-            />
-          </View>
+          </TouchableOpacity>
+
+          {showFloorOptions && (
+            <View style={styles.dropdownMenu}>
+              {FLOOR_OPTIONS.map((item, index) => (
+                <TouchableOpacity
+                  key={item}
+                  style={[
+                    styles.dropdownItem,
+                    index === FLOOR_OPTIONS.length - 1 &&
+                      styles.dropdownItemLast,
+                  ]}
+                  onPress={() => {
+                    setFloor(item);
+                    setShowFloorOptions(false);
+                  }}
+                >
+                  <View style={styles.dropdownItemLeft}>
+                    <Ionicons
+                      name="layers-outline"
+                      size={16}
+                      color="#64748b"
+                    />
+                    <Text style={styles.dropdownItemText}>{item}</Text>
+                  </View>
+                  {floor === item && (
+                    <Ionicons name="checkmark" size={18} color="#0f2744" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
 
           <Text style={styles.label}>Room Type *</Text>
           <TouchableOpacity
@@ -385,9 +451,13 @@ export default function AddRoomScreen({ navigation }) {
                 <Ionicons name="calendar" size={14} color="#234681" />
                 <Text style={styles.rentInputTitle}>Monthly Rent per Bed</Text>
               </View>
-              {rentType === "monthly" && (
+              {rentType === "monthly" ? (
                 <View style={styles.primaryChip}>
                   <Text style={styles.primaryChipText}>PRIMARY</Text>
+                </View>
+              ) : (
+                <View style={styles.optionalChip}>
+                  <Text style={styles.optionalChipText}>OPTIONAL</Text>
                 </View>
               )}
             </View>
@@ -417,9 +487,13 @@ export default function AddRoomScreen({ navigation }) {
                 <Ionicons name="sunny" size={14} color="#ea580c" />
                 <Text style={styles.rentInputTitle}>Daily Rent per Bed</Text>
               </View>
-              {rentType === "daily" && (
+              {rentType === "daily" ? (
                 <View style={styles.primaryChipDaily}>
                   <Text style={styles.primaryChipText}>PRIMARY</Text>
+                </View>
+              ) : (
+                <View style={styles.optionalChip}>
+                  <Text style={styles.optionalChipText}>OPTIONAL</Text>
                 </View>
               )}
             </View>
@@ -685,6 +759,7 @@ const styles = StyleSheet.create({
 
   dropdown: {
     paddingRight: 14,
+    height: 48,
   },
 
   dropdownActive: {
@@ -726,7 +801,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 14,
+    paddingHorizontal: 14,
+    height: 48,
     borderBottomWidth: 1,
     borderBottomColor: "#f1f5f9",
   },
@@ -904,6 +980,20 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "700",
     color: "#fff",
+    letterSpacing: 0.5,
+  },
+
+  optionalChip: {
+    backgroundColor: "#e2e8f0",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+
+  optionalChipText: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: "#64748b",
     letterSpacing: 0.5,
   },
 

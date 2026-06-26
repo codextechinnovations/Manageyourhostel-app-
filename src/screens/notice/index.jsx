@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -16,7 +15,7 @@ import { Picker } from "@react-native-picker/picker";
 import { Ionicons } from "@expo/vector-icons";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { showAlert } from "../../services/alertService";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const THEME_COLORS = ["#dc2626", "#b91c1c", "#7f1d1d"];
@@ -27,10 +26,24 @@ const SendNotice = ({ navigation }) => {
   const [pgId, setPgId] = useState("");
   const [pgs, setPgs] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [sendEmail, setSendEmail] = useState(true);
+  const [sendWhatsApp, setSendWhatsApp] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [estimatedCount, setEstimatedCount] = useState(0);
 
   useEffect(() => {
     loadPGs();
   }, []);
+
+  useEffect(() => {
+    if (pgId) {
+      loadWalletBalance();
+    }
+  }, [pgId]);
+
+  useEffect(() => {
+    estimateTenantCount();
+  }, [tenantType, pgId]);
 
   const loadPGs = async () => {
     try {
@@ -47,9 +60,40 @@ const SendNotice = ({ navigation }) => {
     }
   };
 
+  const loadWalletBalance = async () => {
+    try {
+      const res = await API.get(`/wallet/${pgId}`);
+      const wallet = res?.data?.data;
+      if (wallet) {
+        setWalletBalance(wallet.balance || 0);
+      }
+    } catch (err) {
+      console.log("Load wallet error:", err?.message);
+      setWalletBalance(0);
+    }
+  };
+
+  const estimateTenantCount = async () => {
+    try {
+      const params = { status: tenantType, limit: 1000 };
+      if (pgId) params.pgId = pgId;
+      const res = await API.get("/tenants", { params });
+      const list = res?.data?.data || [];
+      setEstimatedCount(Array.isArray(list) ? list.length : 0);
+    } catch (err) {
+      console.log("Estimate tenant count error:", err?.message);
+      setEstimatedCount(0);
+    }
+  };
+
   const handleSend = async () => {
     if (!title.trim() || !message.trim()) {
-      Alert.alert("Error", "Please enter both title and message.");
+      showAlert("Error", "Please enter both title and message.");
+      return;
+    }
+
+    if (!sendEmail && !sendWhatsApp) {
+      showAlert("Error", "Please select at least one sending method (Email or WhatsApp).");
       return;
     }
 
@@ -60,6 +104,8 @@ const SendNotice = ({ navigation }) => {
         subject: title.trim(),
         message: message.trim(),
         tenantType: tenantType,
+        sendEmail,
+        sendWhatsApp,
       };
 
       if (pgId) {
@@ -68,14 +114,28 @@ const SendNotice = ({ navigation }) => {
 
       const res = await API.post("/email/bulk", payload);
 
-      Alert.alert(
-        "Success ✅",
-        `Notice sent to ${res.data?.results?.total || 0} tenants`,
-        [{ text: "OK", onPress: () => navigation.goBack() }]
+      const results = res.data?.results || {};
+      const emailPart = sendEmail
+        ? `Email: ${results.email?.success || 0}/${results.email?.total || 0}`
+        : "";
+      const whatsappPart = sendWhatsApp
+        ? `WhatsApp: ${results.whatsapp?.success || 0}/${results.whatsapp?.total || 0} (used ${results.whatsapp?.creditsUsed || 0} credit${results.whatsapp?.creditsUsed === 1 ? "" : "s"})`
+        : "";
+      const summary = [emailPart, whatsappPart].filter(Boolean).join("\n");
+
+      showAlert(
+        "Notice Sent ✅",
+        summary || `Notice sent to ${results.total || 0} tenants`
       );
+
+      // Refresh wallet balance after WhatsApp sends
+      if (sendWhatsApp) {
+        loadWalletBalance();
+      }
     } catch (err) {
       console.log("Send notice error:", err.response?.data || err.message);
-     
+      const errorMsg = err.response?.data?.message || err.message || "Failed to send notice";
+      showAlert("Error", errorMsg);
     } finally {
       setLoading(false);
     }
@@ -100,7 +160,7 @@ const SendNotice = ({ navigation }) => {
           >
             <Text style={styles.heading}>Create Notice</Text>
             <Text style={styles.subHeading}>
-              Send important updates to your tenants via email.
+              Send important updates to your tenants via email and/or WhatsApp.
             </Text>
 
             <View style={styles.card}>
@@ -159,10 +219,60 @@ const SendNotice = ({ navigation }) => {
                 </>
               )}
 
+              <Text style={[styles.label, { marginTop: 16 }]}>Send Via</Text>
+              <TouchableOpacity
+                style={styles.checkRow}
+                onPress={() => setSendEmail((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={sendEmail ? "checkbox-outline" : "square-outline"}
+                  size={22}
+                  color={sendEmail ? "#1a1a4e" : "#9ca3af"}
+                />
+                <Text style={styles.checkLabel}>Email</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.checkRow}
+                onPress={() => setSendWhatsApp((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={sendWhatsApp ? "checkbox-outline" : "square-outline"}
+                  size={22}
+                  color={sendWhatsApp ? "#1a1a4e" : "#9ca3af"}
+                />
+                <View style={styles.checkLabelContainer}>
+                  <Text style={styles.checkLabel}>WhatsApp</Text>
+                  <Text style={styles.checkSublabel}>1 credit per tenant</Text>
+                </View>
+              </TouchableOpacity>
+
+              {sendWhatsApp && (
+                <View style={styles.creditBox}>
+                  <Ionicons name="wallet-outline" size={18} color="#1a1a4e" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.creditText}>
+                      Estimated usage: <Text style={styles.creditHighlight}>{estimatedCount} credit{estimatedCount === 1 ? "" : "s"}</Text>
+                    </Text>
+                    <Text style={styles.creditBalance}>
+                      Wallet balance: <Text style={walletBalance >= estimatedCount ? styles.creditEnough : styles.creditLow}>{walletBalance} credit{walletBalance === 1 ? "" : "s"}</Text>
+                    </Text>
+                    {walletBalance < estimatedCount && estimatedCount > 0 && (
+                      <Text style={styles.creditWarning}>
+                        Not enough credits. Please add credits from Credit History.
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              )}
+
               <View style={styles.infoBox}>
                 <Ionicons name="information-circle-outline" size={18} color="#6b7280" />
                 <Text style={styles.infoText}>
-                  This notice will be sent via email to {tenantType === "active" ? "active" : tenantType === "notice" ? "tenants on notice" : "moved out"} tenants.
+                  This notice will be sent to {tenantType === "active" ? "active" : tenantType === "notice" ? "tenants on notice" : "moved out"} tenants
+                  {sendEmail && sendWhatsApp ? " via Email and WhatsApp" : sendEmail ? " via Email" : sendWhatsApp ? " via WhatsApp" : ""}.
                 </Text>
               </View>
             </View>
@@ -170,14 +280,20 @@ const SendNotice = ({ navigation }) => {
 
           {/* Bottom fixed Send button */}
           <View style={styles.footer}>
-            <TouchableOpacity 
-              style={styles.footerButton} 
+            <TouchableOpacity
+              style={[
+                styles.footerButton,
+                sendWhatsApp && walletBalance < estimatedCount && estimatedCount > 0 && styles.disabledButton,
+              ]}
               onPress={handleSend}
-              disabled={loading}
+              disabled={loading || (sendWhatsApp && walletBalance < estimatedCount && estimatedCount > 0)}
             >
               <LinearGradient
                 colors={THEME_COLORS}
-                style={styles.footerGradient}
+                style={[
+                  styles.footerGradient,
+                  sendWhatsApp && walletBalance < estimatedCount && estimatedCount > 0 && { opacity: 0.6 },
+                ]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
               >
@@ -279,6 +395,64 @@ const styles = StyleSheet.create({
     color: "#6b7280",
     lineHeight: 18,
   },
+  checkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f3f4f6",
+  },
+  checkLabelContainer: {
+    flexDirection: "column",
+  },
+  checkLabel: {
+    fontSize: 14,
+    color: "#374151",
+    fontWeight: "500",
+  },
+  checkSublabel: {
+    fontSize: 11,
+    color: "#9ca3af",
+    marginTop: 2,
+  },
+  creditBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginTop: 14,
+    padding: 12,
+    backgroundColor: "#E0E7FF",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#c7d2fe",
+  },
+  creditText: {
+    fontSize: 13,
+    color: "#1e1b4b",
+  },
+  creditHighlight: {
+    fontWeight: "700",
+    color: "#1a1a4e",
+  },
+  creditBalance: {
+    fontSize: 13,
+    color: "#4338ca",
+    marginTop: 2,
+  },
+  creditEnough: {
+    fontWeight: "700",
+    color: "#16a34a",
+  },
+  creditLow: {
+    fontWeight: "700",
+    color: "#dc2626",
+  },
+  creditWarning: {
+    fontSize: 11,
+    color: "#dc2626",
+    marginTop: 6,
+  },
   footer: {
     position: "absolute",
     left: 0,
@@ -292,6 +466,9 @@ const styles = StyleSheet.create({
   },
   footerButton: {
     width: "100%",
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   footerGradient: {
     borderRadius: 999,

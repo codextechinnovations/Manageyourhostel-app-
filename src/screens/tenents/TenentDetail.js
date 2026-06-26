@@ -1,3 +1,4 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState, useCallback, useEffect } from "react";
 import {
   View,
@@ -6,7 +7,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Image,
-  Alert,
   Modal,
   ActivityIndicator,
   TextInput,
@@ -15,10 +15,23 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "@react-navigation/native";
+import { WebView } from "react-native-webview";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
+import { safeParse } from "../../helper/safeParse";
+import {
+  getPgLogoBase64,
+  getLogoHtml,
+} from "../../helper/logoHelper";
+import {
+  buildApplicationFormHtml,
+  fetchApplicationFormPhotos,
+} from "../../helper/tenantApplicationForm";
 
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
@@ -57,7 +70,14 @@ export default function TenantDetailsScreen({ route, navigation }) {
   const [selectedNewRoom, setSelectedNewRoom] = useState(null);
   const [changingRoom, setChangingRoom] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [activationMode, setActivationMode] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [appFormHtml, setAppFormHtml] = useState("");
+  const [appFormPreviewVisible, setAppFormPreviewVisible] = useState(false);
+  const [appFormGenerating, setAppFormGenerating] = useState(false);
+  const [pgInfo, setPgInfo] = useState(null);
+  const [logoHtml, setLogoHtml] = useState("");
+  const [walletBalance, setWalletBalance] = useState(0);
   const [expandedSections, setExpandedSections] = useState({
     bank: true,
     parent: false,
@@ -97,10 +117,47 @@ export default function TenantDetailsScreen({ route, navigation }) {
     }
   };
 
+  const loadPgInfo = async () => {
+    try {
+      const pgId = await getPgId();
+      const pgs = await AsyncStorage.getItem("pgs");
+      const parsedPgs = safeParse(pgs, []);
+      const currentPg = parsedPgs.find((p) => p._id === pgId) || parsedPgs[0];
+
+      // Owner details provide email and fallback phone
+      const ownerRaw = await AsyncStorage.getItem("owner");
+      const owner = safeParse(ownerRaw, {});
+
+      const enrichedPg = {
+        ...(currentPg || {}),
+        phone: currentPg?.phone || owner?.phone || "",
+        email: owner?.email || "",
+      };
+      setPgInfo(enrichedPg || null);
+      const logoBase64 = await getPgLogoBase64(pgId);
+      setLogoHtml(getLogoHtml(logoBase64, 44));
+    } catch (e) {
+      console.log("Load PG info error:", e);
+    }
+  };
+
+  const loadWallet = async () => {
+    try {
+      const pgId = await getPgId();
+      const res = await API.get(`/wallet/${pgId}`);
+      setWalletBalance(res?.data?.data?.balance || 0);
+    } catch (e) {
+      console.log("Load wallet error:", e);
+      setWalletBalance(0);
+    }
+  };
+
   useFocusEffect(
     useCallback(() => {
       loadTenantDetails();
-    }, [id])
+      loadPgInfo();
+      loadWallet();
+    }, [id]),
   );
 
   const normalizeForm = (t) => ({
@@ -109,7 +166,8 @@ export default function TenantDetailsScreen({ route, navigation }) {
     phone: t.phone || t.contactnumber || "",
     email: t.email || "",
     aadharNumber: t.aadhaar || t.aadharNumber || "",
-    permanentAddress: t.permanent_address || t.permanentAddress || t.address || "",
+    permanentAddress:
+      t.permanent_address || t.permanentAddress || t.address || "",
     occupation: t.occupation || "",
     occupationAddress: t.occupation_address || t.occupationAddress || "",
     // Bank
@@ -160,10 +218,15 @@ export default function TenantDetailsScreen({ route, navigation }) {
       await API.put(`/tenants/${id}`, payload);
       setIsEditing(false);
       loadTenantDetails();
-      Alert.alert("Success", screenTab === "basic" ? "Basic details updated" : "Profile details updated");
+      showAlert(
+        "Success",
+        screenTab === "basic"
+          ? "Basic details updated"
+          : "Profile details updated",
+      );
     } catch (e) {
       console.log("Update error:", e);
-      Alert.alert("Error", "Failed to update profile details");
+      showAlert("Error", "Failed to update profile details");
     } finally {
       setSaving(false);
     }
@@ -176,8 +239,16 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
   if (loading) {
     return (
-      <AppLayout title="Tenant Details" activeTab={activeTab} onTabChange={handleTabChange} showBack={true} navigation={navigation}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <AppLayout
+        title="Tenant Details"
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        showBack={true}
+        navigation={navigation}
+      >
+        <View
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
           <ActivityIndicator size="large" color="#1a1a4e" />
         </View>
       </AppLayout>
@@ -187,7 +258,12 @@ export default function TenantDetailsScreen({ route, navigation }) {
   if (!tenant) return null;
 
   const rawStatus = tenant.status || tenant.tenantStatus || "active";
-  const tenantStatus = rawStatus === "notice_period" ? "notice" : rawStatus === "moved_out" ? "left" : rawStatus;
+  const tenantStatus =
+    rawStatus === "notice_period"
+      ? "notice"
+      : rawStatus === "moved_out"
+        ? "left"
+        : rawStatus;
   const paymentStatus = latestPayment ? "Paid" : "Pending";
   const stayType = tenant.stayType || "monthly";
   const isDaily = stayType === "daily";
@@ -195,7 +271,11 @@ export default function TenantDetailsScreen({ route, navigation }) {
   const formatDateTime = (dateStr, timeStr) => {
     if (!dateStr) return EMPTY;
     const d = new Date(dateStr);
-    const dateFormatted = d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    const dateFormatted = d.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
     if (!timeStr) return dateFormatted;
     const [h, m] = timeStr.split(":");
     const hr = parseInt(h);
@@ -213,19 +293,56 @@ export default function TenantDetailsScreen({ route, navigation }) {
     return `${day}-${month}-${year} (${hours}:${minutes})`;
   };
 
+  const formatAppDate = (date) => {
+    if (!date) return "—";
+    try {
+      return new Date(date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+    } catch {
+      return "—";
+    }
+  };
+
+  const formatAppTime = (date) => {
+    if (!date) return "—";
+    try {
+      return new Date(date).toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+    } catch {
+      return "—";
+    }
+  };
+
   const getCheckoutDisplay = () => {
-    if (isDaily && tenant.checkoutDate) return formatDateTime(tenant.checkoutDate, tenant.checkoutTime);
+    if (isDaily && tenant.checkoutDate)
+      return formatDateTime(tenant.checkoutDate, tenant.checkoutTime);
     if (!isDaily && tenant.checkinDate && tenant.stayMonths) {
       const ci = new Date(tenant.checkinDate);
       ci.setMonth(ci.getMonth() + (tenant.stayMonths || 1));
-      return ci.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      return ci.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
     }
     return EMPTY;
   };
 
   const getStayDurationText = () => {
     if (isDaily && tenant.checkinDate && tenant.checkoutDate) {
-      const days = Math.max(1, Math.ceil((new Date(tenant.checkoutDate) - new Date(tenant.checkinDate)) / 86400000));
+      const days = Math.max(
+        1,
+        Math.ceil(
+          (new Date(tenant.checkoutDate) - new Date(tenant.checkinDate)) /
+            86400000,
+        ),
+      );
       return `${days} day${days > 1 ? "s" : ""}`;
     }
     if (!isDaily && tenant.stayMonths) {
@@ -236,7 +353,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
   };
 
   const vacateTenant = async () => {
-    Alert.alert("Vacate Tenant", "Are you sure?", [
+    showAlert("Vacate Tenant", "Are you sure?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Yes",
@@ -245,28 +362,61 @@ export default function TenantDetailsScreen({ route, navigation }) {
             await API.patch(`/tenants/${id}/status`, { status: "left" });
             navigation.goBack();
           } catch (e) {
-            Alert.alert("Error", "Failed to update tenant status");
+            showAlert("Error", "Failed to update tenant status");
           }
         },
       },
     ]);
   };
 
-  const updateStatus = async (status) => {
-    Alert.alert("Confirm", "Are you sure?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Yes",
-        onPress: async () => {
-          try {
-            await API.patch(`/tenants/${id}/status`, { status });
-            loadTenantDetails();
-          } catch (e) {
-            Alert.alert("Error", "Failed to update status");
-          }
+  const updateStatus = async (status, room = null) => {
+    try {
+      const payload = { status };
+      if (room) {
+        payload.roomId = room._id || room.id;
+        payload.roomNumber = room.roomNumber || room.room_number;
+        payload.pgId = room.pgId || room.pg_id;
+      }
+      await API.patch(`/tenants/${id}/status`, payload);
+      loadTenantDetails();
+    } catch (e) {
+      showAlert("Error", "Failed to update status");
+    }
+  };
+
+  const handleActivate = (currentStatus) => {
+    setShowMenu(false);
+    if (currentStatus === "left") {
+      loadAvailableRooms();
+      setActivationMode(true);
+      setShowRoomModal(true);
+    } else {
+      showAlert("Confirm", "Are you sure?", [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Yes",
+          onPress: () => updateStatus("active"),
         },
-      },
-    ]);
+      ]);
+    }
+  };
+
+  const confirmActivateWithRoom = async () => {
+    if (!selectedNewRoom) {
+      showAlert("Error", "Please select a room");
+      return;
+    }
+    setChangingRoom(true);
+    try {
+      await updateStatus("active", selectedNewRoom);
+      setShowRoomModal(false);
+      setActivationMode(false);
+      setSelectedNewRoom(null);
+    } catch (e) {
+      showAlert("Error", "Failed to activate tenant");
+    } finally {
+      setChangingRoom(false);
+    }
   };
 
   const loadAvailableRooms = async () => {
@@ -275,7 +425,10 @@ export default function TenantDetailsScreen({ route, navigation }) {
       if (!pgId) return;
       const res = await API.get(`/rooms?pgId=${pgId}`);
       let allRooms = res?.data?.data || res?.data || [];
-      const available = allRooms.filter((r) => r.isAvailable !== false && (r.occupiedBeds || 0) < (r.capacity || 0));
+      const available = allRooms.filter(
+        (r) =>
+          r.isAvailable !== false && (r.occupiedBeds || 0) < (r.capacity || 0),
+      );
       setAvailableRooms(available);
     } catch (e) {
       console.log("Load rooms error:", e);
@@ -284,12 +437,14 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
   const openRoomChange = () => {
     loadAvailableRooms();
+    setActivationMode(false);
+    setSelectedNewRoom(null);
     setShowRoomModal(true);
   };
 
   const changeRoom = async () => {
     if (!selectedNewRoom) {
-      Alert.alert("Error", "Please select a room");
+      showAlert("Error", "Please select a room");
       return;
     }
     setChangingRoom(true);
@@ -299,20 +454,82 @@ export default function TenantDetailsScreen({ route, navigation }) {
         roomNumber: selectedNewRoom.roomNumber || selectedNewRoom.room_number,
         pgId: selectedNewRoom.pgId || selectedNewRoom.pg_id,
       });
-      Alert.alert("Success", "Room changed successfully");
+      showAlert("Success", "Room changed successfully");
       setShowRoomModal(false);
       loadTenantDetails();
     } catch (e) {
-      Alert.alert("Error", "Failed to change room");
+      showAlert("Error", "Failed to change room");
     } finally {
       setChangingRoom(false);
     }
   };
 
+  const getTenantForForm = () => {
+    if (!tenant) return null;
+    return {
+      ...tenant,
+      roomNumber:
+        tenant.roomNumber ||
+        tenant.room_number ||
+        room?.roomNumber ||
+        room?.room_number ||
+        "",
+      bedNumber: tenant.bedNumber || tenant.bed_number || "",
+    };
+  };
+
+  const previewApplicationForm = async () => {
+    if (!tenant) return;
+    setAppFormGenerating(true);
+    try {
+      const formTenant = getTenantForForm();
+      const photos = await fetchApplicationFormPhotos(formTenant);
+      const html = buildApplicationFormHtml(formTenant, photos, pgInfo, logoHtml);
+      setAppFormHtml(html);
+      setAppFormPreviewVisible(true);
+    } catch (e) {
+      console.log("Application form preview error:", e);
+      showAlert("Error", "Failed to load application form preview.");
+    } finally {
+      setAppFormGenerating(false);
+    }
+  };
+
+  const downloadApplicationForm = async () => {
+    if (!tenant) return;
+    try {
+      setAppFormGenerating(true);
+      const formTenant = getTenantForForm();
+      const photos = await fetchApplicationFormPhotos(formTenant);
+      const html = buildApplicationFormHtml(formTenant, photos, pgInfo, logoHtml);
+      const { uri } = await Print.printToFileAsync({
+        html,
+        base64: false,
+      });
+      await Sharing.shareAsync(uri, {
+        mimeType: "application/pdf",
+        dialogTitle: "Download Application Form",
+      });
+    } catch (e) {
+      console.log("Application form PDF error:", e);
+      showAlert("Error", "Failed to generate application form PDF.");
+    } finally {
+      setAppFormGenerating(false);
+    }
+  };
+
   const sendReminder = async () => {
-    Alert.alert(
+    if (walletBalance < 1) {
+      showAlert(
+        "Insufficient WhatsApp Credits",
+        `Your PG wallet has ${walletBalance} credits. Each WhatsApp reminder costs 1 credit. Please contact admin to add credits.`,
+      );
+      return;
+    }
+
+    showAlert(
       "Send Payment Reminder",
-      `Send reminder to ${tenant.name || tenant.tenantName} for ₹${tenant.rent || tenant.monthlyRent || 0}?`,
+      `Send reminder to ${tenant.name || tenant.tenantName} for ₹${tenant.rent || tenant.monthlyRent || 0}?\n\nWallet balance: ${walletBalance} credits`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -320,13 +537,16 @@ export default function TenantDetailsScreen({ route, navigation }) {
           onPress: async () => {
             try {
               await API.post("/payments/reminder", { tenantId: id });
-              Alert.alert("Success", "Reminder sent");
+              setWalletBalance((prev) => prev - 1);
+              showAlert("Success", "Reminder sent");
             } catch (e) {
-              Alert.alert("Error", "Failed to send reminder");
+              const msg =
+                e?.response?.data?.message || "Failed to send reminder";
+              showAlert("Error", msg);
             }
           },
         },
-      ]
+      ],
     );
   };
 
@@ -336,7 +556,8 @@ export default function TenantDetailsScreen({ route, navigation }) {
     <>
       {isEditing && (
         <Text style={[styles.editHint, F.regular]}>
-          You are in edit mode. Expand sections and update fields, then tap Save.
+          You are in edit mode. Expand sections and update fields, then tap
+          Save.
         </Text>
       )}
 
@@ -347,9 +568,24 @@ export default function TenantDetailsScreen({ route, navigation }) {
         onToggle={() => toggleSection("bank")}
         isEditing={isEditing}
       >
-        <ProfileField label="Account Number" value={form.bankAccountNumber} edit={isEditing} onChange={(v) => updateField("bankAccountNumber", v)} />
-        <ProfileField label="IFSC Code" value={form.bankIfscCode} edit={isEditing} onChange={(v) => updateField("bankIfscCode", v)} />
-        <ProfileField label="UPI ID" value={form.bankUpiId} edit={isEditing} onChange={(v) => updateField("bankUpiId", v)} />
+        <ProfileField
+          label="Account Number"
+          value={form.bankAccountNumber}
+          edit={isEditing}
+          onChange={(v) => updateField("bankAccountNumber", v)}
+        />
+        <ProfileField
+          label="IFSC Code"
+          value={form.bankIfscCode}
+          edit={isEditing}
+          onChange={(v) => updateField("bankIfscCode", v)}
+        />
+        <ProfileField
+          label="UPI ID"
+          value={form.bankUpiId}
+          edit={isEditing}
+          onChange={(v) => updateField("bankUpiId", v)}
+        />
       </ExpandableSection>
 
       <ExpandableSection
@@ -359,12 +595,44 @@ export default function TenantDetailsScreen({ route, navigation }) {
         onToggle={() => toggleSection("parent")}
         isEditing={isEditing}
       >
-        <ProfileField label="Father's Name" value={form.fatherName} edit={isEditing} onChange={(v) => updateField("fatherName", v)} />
-        <ProfileField label="Father's Phone" value={form.fatherPhone} edit={isEditing} onChange={(v) => updateField("fatherPhone", v)} keyboardType="phone-pad" />
-        <ProfileField label="Father's Occupation" value={form.fatherOccupation} edit={isEditing} onChange={(v) => updateField("fatherOccupation", v)} />
-        <ProfileField label="Mother's Name" value={form.motherName} edit={isEditing} onChange={(v) => updateField("motherName", v)} />
-        <ProfileField label="Mother's Phone" value={form.motherPhone} edit={isEditing} onChange={(v) => updateField("motherPhone", v)} keyboardType="phone-pad" />
-        <ProfileField label="Mother's Occupation" value={form.motherOccupation} edit={isEditing} onChange={(v) => updateField("motherOccupation", v)} />
+        <ProfileField
+          label="Father's Name"
+          value={form.fatherName}
+          edit={isEditing}
+          onChange={(v) => updateField("fatherName", v)}
+        />
+        <ProfileField
+          label="Father's Phone"
+          value={form.fatherPhone}
+          edit={isEditing}
+          onChange={(v) => updateField("fatherPhone", v)}
+          keyboardType="phone-pad"
+        />
+        <ProfileField
+          label="Father's Occupation"
+          value={form.fatherOccupation}
+          edit={isEditing}
+          onChange={(v) => updateField("fatherOccupation", v)}
+        />
+        <ProfileField
+          label="Mother's Name"
+          value={form.motherName}
+          edit={isEditing}
+          onChange={(v) => updateField("motherName", v)}
+        />
+        <ProfileField
+          label="Mother's Phone"
+          value={form.motherPhone}
+          edit={isEditing}
+          onChange={(v) => updateField("motherPhone", v)}
+          keyboardType="phone-pad"
+        />
+        <ProfileField
+          label="Mother's Occupation"
+          value={form.motherOccupation}
+          edit={isEditing}
+          onChange={(v) => updateField("motherOccupation", v)}
+        />
       </ExpandableSection>
 
       <ExpandableSection
@@ -374,9 +642,26 @@ export default function TenantDetailsScreen({ route, navigation }) {
         onToggle={() => toggleSection("guardian")}
         isEditing={isEditing}
       >
-        <ProfileField label="Guardian's Name" value={form.guardianName} edit={isEditing} onChange={(v) => updateField("guardianName", v)} />
-        <ProfileField label="Guardian's Phone" value={form.guardianPhone} edit={isEditing} onChange={(v) => updateField("guardianPhone", v)} keyboardType="phone-pad" />
-        <ProfileField label="Guardian's Address" value={form.guardianAddress} edit={isEditing} onChange={(v) => updateField("guardianAddress", v)} multiline />
+        <ProfileField
+          label="Guardian's Name"
+          value={form.guardianName}
+          edit={isEditing}
+          onChange={(v) => updateField("guardianName", v)}
+        />
+        <ProfileField
+          label="Guardian's Phone"
+          value={form.guardianPhone}
+          edit={isEditing}
+          onChange={(v) => updateField("guardianPhone", v)}
+          keyboardType="phone-pad"
+        />
+        <ProfileField
+          label="Guardian's Address"
+          value={form.guardianAddress}
+          edit={isEditing}
+          onChange={(v) => updateField("guardianAddress", v)}
+          multiline
+        />
       </ExpandableSection>
 
       <ExpandableSection
@@ -386,11 +671,37 @@ export default function TenantDetailsScreen({ route, navigation }) {
         onToggle={() => toggleSection("gst")}
         isEditing={isEditing}
       >
-        <ProfileField label="GST Number" value={form.gstNumber} edit={isEditing} onChange={(v) => updateField("gstNumber", v)} />
-        <ProfileField label="PAN Number" value={form.panNumber} edit={isEditing} onChange={(v) => updateField("panNumber", v)} />
-        <ProfileField label="Company Name" value={form.companyName} edit={isEditing} onChange={(v) => updateField("companyName", v)} />
-        <ProfileField label="Company Address" value={form.companyAddress} edit={isEditing} onChange={(v) => updateField("companyAddress", v)} multiline />
-        <ProfileField label="Business Owner Name" value={form.businessOwnerName} edit={isEditing} onChange={(v) => updateField("businessOwnerName", v)} />
+        <ProfileField
+          label="GST Number"
+          value={form.gstNumber}
+          edit={isEditing}
+          onChange={(v) => updateField("gstNumber", v)}
+        />
+        <ProfileField
+          label="PAN Number"
+          value={form.panNumber}
+          edit={isEditing}
+          onChange={(v) => updateField("panNumber", v)}
+        />
+        <ProfileField
+          label="Company Name"
+          value={form.companyName}
+          edit={isEditing}
+          onChange={(v) => updateField("companyName", v)}
+        />
+        <ProfileField
+          label="Company Address"
+          value={form.companyAddress}
+          edit={isEditing}
+          onChange={(v) => updateField("companyAddress", v)}
+          multiline
+        />
+        <ProfileField
+          label="Business Owner Name"
+          value={form.businessOwnerName}
+          edit={isEditing}
+          onChange={(v) => updateField("businessOwnerName", v)}
+        />
       </ExpandableSection>
 
       <ExpandableSection
@@ -400,32 +711,84 @@ export default function TenantDetailsScreen({ route, navigation }) {
         onToggle={() => toggleSection("other")}
         isEditing={isEditing}
       >
-        <ProfileField label="Current Address" value={form.currentAddress} edit={isEditing} onChange={(v) => updateField("currentAddress", v)} multiline />
-        <ProfileField label="Permanent Address" value={form.permanentAddress} edit={isEditing} onChange={(v) => updateField("permanentAddress", v)} multiline />
+        <ProfileField
+          label="Current Address"
+          value={form.currentAddress}
+          edit={isEditing}
+          onChange={(v) => updateField("currentAddress", v)}
+          multiline
+        />
+        <ProfileField
+          label="Permanent Address"
+          value={form.permanentAddress}
+          edit={isEditing}
+          onChange={(v) => updateField("permanentAddress", v)}
+          multiline
+        />
         <View style={styles.rowFields}>
           <View style={{ flex: 1 }}>
-            <ProfileField label="Nationality" value={form.nationality} edit={isEditing} onChange={(v) => updateField("nationality", v)} />
+            <ProfileField
+              label="Nationality"
+              value={form.nationality}
+              edit={isEditing}
+              onChange={(v) => updateField("nationality", v)}
+            />
           </View>
           <View style={{ flex: 1 }}>
-            <ProfileField label="Mother Tongue" value={form.motherTongue} edit={isEditing} onChange={(v) => updateField("motherTongue", v)} />
+            <ProfileField
+              label="Mother Tongue"
+              value={form.motherTongue}
+              edit={isEditing}
+              onChange={(v) => updateField("motherTongue", v)}
+            />
           </View>
         </View>
-        <ProfileField label="Office/Institute Name" value={form.officeInstituteName} edit={isEditing} onChange={(v) => updateField("officeInstituteName", v)} />
+        <ProfileField
+          label="Office/Institute Name"
+          value={form.officeInstituteName}
+          edit={isEditing}
+          onChange={(v) => updateField("officeInstituteName", v)}
+        />
         <View style={styles.rowFields}>
           <View style={{ flex: 1 }}>
-            <ProfileField label="Govt ID" value={form.govtIdNumber} edit={isEditing} onChange={(v) => updateField("govtIdNumber", v)} />
+            <ProfileField
+              label="Govt ID"
+              value={form.govtIdNumber}
+              edit={isEditing}
+              onChange={(v) => updateField("govtIdNumber", v)}
+            />
           </View>
           <View style={{ flex: 1 }}>
-            <ProfileField label="Institute ID" value={form.instituteId} edit={isEditing} onChange={(v) => updateField("instituteId", v)} />
+            <ProfileField
+              label="Institute ID"
+              value={form.instituteId}
+              edit={isEditing}
+              onChange={(v) => updateField("instituteId", v)}
+            />
           </View>
         </View>
-        <ProfileField label="Course/Batch Name" value={form.courseBatchName} edit={isEditing} onChange={(v) => updateField("courseBatchName", v)} />
+        <ProfileField
+          label="Course/Batch Name"
+          value={form.courseBatchName}
+          edit={isEditing}
+          onChange={(v) => updateField("courseBatchName", v)}
+        />
         <View style={styles.rowFields}>
           <View style={{ flex: 1 }}>
-            <ProfileField label="Biometric ID" value={form.biometricId} edit={isEditing} onChange={(v) => updateField("biometricId", v)} />
+            <ProfileField
+              label="Biometric ID"
+              value={form.biometricId}
+              edit={isEditing}
+              onChange={(v) => updateField("biometricId", v)}
+            />
           </View>
           <View style={{ flex: 1 }}>
-            <ProfileField label="Vehicle No" value={form.vehicleNumber} edit={isEditing} onChange={(v) => updateField("vehicleNumber", v)} />
+            <ProfileField
+              label="Vehicle No"
+              value={form.vehicleNumber}
+              edit={isEditing}
+              onChange={(v) => updateField("vehicleNumber", v)}
+            />
           </View>
         </View>
       </ExpandableSection>
@@ -438,21 +801,83 @@ export default function TenantDetailsScreen({ route, navigation }) {
         <Text style={[styles.sectionTitle, F.bold]}>Personal Information</Text>
         {isEditing ? (
           <>
-            <ProfileField label="Full Name" value={form.name} edit onChange={(v) => updateField("name", v)} />
-            <ProfileField label="Phone" value={form.phone} edit onChange={(v) => updateField("phone", v)} keyboardType="phone-pad" />
-            <ProfileField label="Email" value={form.email} edit onChange={(v) => updateField("email", v)} keyboardType="email-address" autoCapitalize="none" />
-            <ProfileField label="Aadhaar" value={form.aadharNumber} edit onChange={(v) => updateField("aadharNumber", v)} keyboardType="numeric" maxLength={12} />
-            <ProfileField label="Permanent Address" value={form.permanentAddress} edit onChange={(v) => updateField("permanentAddress", v)} multiline />
-            <ProfileField label="Occupation" value={form.occupation} edit onChange={(v) => updateField("occupation", v)} />
-            <ProfileField label="Work/College Address" value={form.occupationAddress} edit onChange={(v) => updateField("occupationAddress", v)} multiline />
+            <ProfileField
+              label="Full Name"
+              value={form.name}
+              edit
+              onChange={(v) => updateField("name", v)}
+            />
+            <ProfileField
+              label="Phone"
+              value={form.phone}
+              edit
+              onChange={(v) => updateField("phone", v)}
+              keyboardType="phone-pad"
+            />
+            <ProfileField
+              label="Email"
+              value={form.email}
+              edit
+              onChange={(v) => updateField("email", v)}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+            <ProfileField
+              label="Aadhaar"
+              value={form.aadharNumber}
+              edit
+              onChange={(v) => updateField("aadharNumber", v)}
+              keyboardType="numeric"
+              maxLength={12}
+            />
+            <ProfileField
+              label="Permanent Address"
+              value={form.permanentAddress}
+              edit
+              onChange={(v) => updateField("permanentAddress", v)}
+              multiline
+            />
+            <ProfileField
+              label="Occupation"
+              value={form.occupation}
+              edit
+              onChange={(v) => updateField("occupation", v)}
+            />
+            <ProfileField
+              label="Work/College Address"
+              value={form.occupationAddress}
+              edit
+              onChange={(v) => updateField("occupationAddress", v)}
+              multiline
+            />
           </>
         ) : (
           <>
-            <InfoRow icon="call-outline" label="Phone" value={tenant.phone || tenant.contactnumber} />
+            <InfoRow
+              icon="call-outline"
+              label="Phone"
+              value={tenant.phone || tenant.contactnumber}
+            />
             <InfoRow icon="mail-outline" label="Email" value={tenant.email} />
-            <InfoRow icon="location-outline" label="Permanent Address" value={tenant.permanent_address || tenant.permanentAddress || tenant.address} />
-            <InfoRow icon="briefcase-outline" label="Occupation" value={tenant.occupation} />
-            <InfoRow icon="business-outline" label="Work/College Address" value={tenant.occupation_address || tenant.occupationAddress} />
+            <InfoRow
+              icon="location-outline"
+              label="Permanent Address"
+              value={
+                tenant.permanent_address ||
+                tenant.permanentAddress ||
+                tenant.address
+              }
+            />
+            <InfoRow
+              icon="briefcase-outline"
+              label="Occupation"
+              value={tenant.occupation}
+            />
+            <InfoRow
+              icon="business-outline"
+              label="Work/College Address"
+              value={tenant.occupation_address || tenant.occupationAddress}
+            />
           </>
         )}
       </View>
@@ -461,28 +886,89 @@ export default function TenantDetailsScreen({ route, navigation }) {
         <View style={styles.sectionTitleRow}>
           <Text style={[styles.sectionTitle, F.bold]}>Stay Details</Text>
           {isEditing && (
-            <TouchableOpacity style={styles.changeRoomChip} onPress={openRoomChange}>
+            <TouchableOpacity
+              style={styles.changeRoomChip}
+              onPress={openRoomChange}
+            >
               <Ionicons name="bed-outline" size={14} color="#1a1a4e" />
-              <Text style={[styles.changeRoomChipText, F.medium]}>Change Room</Text>
+              <Text style={[styles.changeRoomChipText, F.medium]}>
+                Change Room
+              </Text>
             </TouchableOpacity>
           )}
         </View>
-        <InfoRow icon="calendar-outline" label="Stay Type" value={isDaily ? "Daily" : "Monthly"} />
-        <InfoRow icon="log-in-outline" label="Check-In" value={formatDateTime(tenant.checkinDate, tenant.checkinTime)} />
-        <InfoRow icon="log-out-outline" label="Check-Out" value={getCheckoutDisplay()} />
-        <InfoRow icon="time-outline" label="Duration" value={getStayDurationText()} />
-        <InfoRow icon="bed-outline" label="Room" value={`${room?.roomNumber || room?.room_number || EMPTY} - ${room?.type || "Standard"}`} />
+        <InfoRow
+          icon="calendar-outline"
+          label="Stay Type"
+          value={isDaily ? "Daily" : "Monthly"}
+        />
+        <InfoRow
+          icon="log-in-outline"
+          label="Check-In"
+          value={formatDateTime(tenant.checkinDate, tenant.checkinTime)}
+        />
+        <InfoRow
+          icon="log-out-outline"
+          label="Check-Out"
+          value={getCheckoutDisplay()}
+        />
+        <InfoRow
+          icon="time-outline"
+          label="Duration"
+          value={getStayDurationText()}
+        />
+        <InfoRow
+          icon="bed-outline"
+          label="Room"
+          value={`${room?.roomNumber || room?.room_number || EMPTY} - ${room?.type || "Standard"}`}
+        />
       </View>
 
       <View style={styles.card}>
         <Text style={[styles.sectionTitle, F.bold]}>ID Proofs</Text>
         <View style={styles.idProofGrid}>
-          {tenant.govtIdFront && <IdProofThumb label="Govt ID Front" uri={tenant.govtIdFront} onPress={() => setShowImage(tenant.govtIdFront)} />}
-          {tenant.govtIdBack && <IdProofThumb label="Govt ID Back" uri={tenant.govtIdBack} onPress={() => setShowImage(tenant.govtIdBack)} />}
-          {tenant.collegeOrJobId && <IdProofThumb label="College/Job ID" uri={tenant.collegeOrJobId} onPress={() => setShowImage(tenant.collegeOrJobId)} />}
-          {tenant.otherId && <IdProofThumb label="Other" uri={tenant.otherId} onPress={() => setShowImage(tenant.otherId)} />}
-          {tenant.id_proof && <IdProofThumb label="ID Proof" uri={tenant.id_proof} onPress={() => setShowImage(tenant.id_proof)} />}
-          {tenant.userPhoto && <IdProofThumb label="Photo" uri={tenant.userPhoto} onPress={() => setShowImage(tenant.userPhoto)} />}
+          {tenant.govtIdFront && (
+            <IdProofThumb
+              label="Govt ID Front"
+              uri={tenant.govtIdFront}
+              onPress={() => setShowImage(tenant.govtIdFront)}
+            />
+          )}
+          {tenant.govtIdBack && (
+            <IdProofThumb
+              label="Govt ID Back"
+              uri={tenant.govtIdBack}
+              onPress={() => setShowImage(tenant.govtIdBack)}
+            />
+          )}
+          {tenant.collegeOrJobId && (
+            <IdProofThumb
+              label="College/Job ID"
+              uri={tenant.collegeOrJobId}
+              onPress={() => setShowImage(tenant.collegeOrJobId)}
+            />
+          )}
+          {tenant.otherId && (
+            <IdProofThumb
+              label="Other"
+              uri={tenant.otherId}
+              onPress={() => setShowImage(tenant.otherId)}
+            />
+          )}
+          {tenant.id_proof && (
+            <IdProofThumb
+              label="ID Proof"
+              uri={tenant.id_proof}
+              onPress={() => setShowImage(tenant.id_proof)}
+            />
+          )}
+          {tenant.userPhoto && (
+            <IdProofThumb
+              label="Photo"
+              uri={tenant.userPhoto}
+              onPress={() => setShowImage(tenant.userPhoto)}
+            />
+          )}
         </View>
       </View>
     </>
@@ -494,9 +980,14 @@ export default function TenantDetailsScreen({ route, navigation }) {
       {latestPayment ? (
         <View style={styles.paymentBox}>
           <View>
-            <Text style={[styles.paymentAmount, F.bold]}>₹{latestPayment.amount || 0}</Text>
+            <Text style={[styles.paymentAmount, F.bold]}>
+              ₹{latestPayment.amount || 0}
+            </Text>
             <Text style={[styles.paymentDate, F.regular]}>
-              Paid on {formatPaymentDateTime(latestPayment.paymentDate || latestPayment.payment_date)}
+              Paid on{" "}
+              {formatPaymentDateTime(
+                latestPayment.paymentDate || latestPayment.payment_date,
+              )}
             </Text>
           </View>
           <View style={styles.successBadge}>
@@ -504,11 +995,16 @@ export default function TenantDetailsScreen({ route, navigation }) {
           </View>
         </View>
       ) : (
-        <Text style={{ color: "#ef4444", fontSize: 13 }}>No payments found</Text>
+        <Text style={{ color: "#ef4444", fontSize: 13 }}>
+          No payments found
+        </Text>
       )}
 
       {tenantStatus !== "left" && (
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate("AddPayment", { tenantId: id })}>
+        <TouchableOpacity
+          style={styles.primaryBtn}
+          onPress={() => navigation.navigate("AddPayment", { tenantId: id })}
+        >
           <Text style={[styles.primaryText, F.semibold]}>Add Payment</Text>
         </TouchableOpacity>
       )}
@@ -518,36 +1014,82 @@ export default function TenantDetailsScreen({ route, navigation }) {
   const renderActivityLogs = () => (
     <View style={styles.card}>
       <Text style={[styles.sectionTitle, F.bold]}>Activity Logs</Text>
-      <Text style={[styles.emptyText, F.regular]}>No activity logs available yet.</Text>
+      <Text style={[styles.emptyText, F.regular]}>
+        No activity logs available yet.
+      </Text>
     </View>
   );
 
   return (
-    <AppLayout title="Tenant Details" activeTab={activeTab} onTabChange={handleTabChange} showBack={true} navigation={navigation}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
+    <AppLayout
+      title="Tenant Details"
+      activeTab={activeTab}
+      onTabChange={handleTabChange}
+      showBack={true}
+      navigation={navigation}
+    >
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 120 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#1a1a4e"]}
+          />
+        }
+      >
         {/* Top Card */}
         <LinearGradient colors={PRIMARY_GRADIENT} style={styles.topCard}>
           <View style={styles.topRow}>
             {tenant.userPhoto ? (
-              <Image source={{ uri: tenant.userPhoto }} style={styles.avatarPhoto} />
+              <Image
+                source={{ uri: tenant.userPhoto }}
+                style={styles.avatarPhoto}
+              />
             ) : (
               <View style={styles.avatar}>
                 <Text style={[styles.avatarText, F.bold]}>
-                  {(tenant.name || tenant.tenantName || "").slice(0, 2).toUpperCase()}
+                  {(tenant.name || tenant.tenantName || "")
+                    .slice(0, 2)
+                    .toUpperCase()}
                 </Text>
               </View>
             )}
             <View style={{ flex: 1, marginRight: 12 }}>
-              <Text style={[styles.name, F.bold]} numberOfLines={1}>{tenant.name || tenant.tenantName}</Text>
-              <Text style={[styles.room, F.regular]}>Room {room?.roomNumber || room?.room_number || EMPTY}</Text>
+              <Text style={[styles.name, F.bold]} numberOfLines={1}>
+                {tenant.name || tenant.tenantName}
+              </Text>
+              <Text style={[styles.room, F.regular]}>
+                Room {room?.roomNumber || room?.room_number || EMPTY}
+              </Text>
             </View>
             <View style={styles.topActions}>
               {tenantStatus !== "left" && (
-                <TouchableOpacity style={styles.iconCircle} onPress={sendReminder} activeOpacity={0.8}>
-                  <Ionicons name="notifications-outline" size={18} color="#1a1a4e" />
+                <TouchableOpacity
+                  style={styles.iconCircle}
+                  onPress={sendReminder}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="notifications-outline"
+                    size={18}
+                    color="#1a1a4e"
+                  />
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={styles.iconCircle} onPress={() => setShowMenu(true)} activeOpacity={0.8}>
+              <TouchableOpacity
+                style={styles.iconCircle}
+                onPress={previewApplicationForm}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="download-outline" size={18} color="#1a1a4e" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.iconCircle}
+                onPress={() => setShowMenu(true)}
+                activeOpacity={0.8}
+              >
                 <Ionicons name="ellipsis-vertical" size={18} color="#1a1a4e" />
               </TouchableOpacity>
             </View>
@@ -557,11 +1099,19 @@ export default function TenantDetailsScreen({ route, navigation }) {
             <View
               style={[
                 styles.activeBadge,
-                tenantStatus === "notice" ? styles.noticeBadge : tenantStatus === "left" ? styles.vacatedBadge : styles.activeBadge,
+                tenantStatus === "notice"
+                  ? styles.noticeBadge
+                  : tenantStatus === "left"
+                    ? styles.vacatedBadge
+                    : styles.activeBadge,
               ]}
             >
               <Text style={[styles.badgeText, F.bold]}>
-                {tenantStatus === "notice" ? "NOTICE" : tenantStatus === "left" ? "VACATED" : tenantStatus.toUpperCase()}
+                {tenantStatus === "notice"
+                  ? "NOTICE"
+                  : tenantStatus === "left"
+                    ? "VACATED"
+                    : tenantStatus.toUpperCase()}
               </Text>
             </View>
             <View style={styles.paidBadge}>
@@ -574,12 +1124,18 @@ export default function TenantDetailsScreen({ route, navigation }) {
           <View style={styles.amountRow}>
             <View>
               <Text style={[styles.labelLight, F.regular]}>Monthly Rent</Text>
-              <Text style={[styles.amount, F.bold]}>₹{tenant.rent || tenant.monthlyRent || 0}</Text>
+              <Text style={[styles.amount, F.bold]}>
+                ₹{tenant.rent || tenant.monthlyRent || 0}
+              </Text>
             </View>
             <View>
               <Text style={[styles.labelLight, F.regular]}>Advance</Text>
               <Text style={[styles.amount, F.bold]}>
-                ₹{tenant.advanceAmount || tenant.securityDeposit || tenant.deposit || 0}
+                ₹
+                {tenant.advanceAmount ||
+                  tenant.securityDeposit ||
+                  tenant.deposit ||
+                  0}
               </Text>
             </View>
           </View>
@@ -587,9 +1143,26 @@ export default function TenantDetailsScreen({ route, navigation }) {
           <View style={styles.divider} />
 
           <View style={styles.appRow}>
-            <Text style={[styles.appLabel, F.medium]}>Tenant app installed</Text>
-            <View style={[styles.appBadge, tenant.appInstalled ? styles.appBadgeActive : styles.appBadgeInactive]}>
-              <Text style={[styles.appBadgeText, tenant.appInstalled ? styles.appBadgeTextActive : styles.appBadgeTextInactive, F.bold]}>
+            <Text style={[styles.appLabel, F.medium]}>
+              Tenant app installed
+            </Text>
+            <View
+              style={[
+                styles.appBadge,
+                tenant.appInstalled
+                  ? styles.appBadgeActive
+                  : styles.appBadgeInactive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.appBadgeText,
+                  tenant.appInstalled
+                    ? styles.appBadgeTextActive
+                    : styles.appBadgeTextInactive,
+                  F.bold,
+                ]}
+              >
                 {tenant.appInstalled ? "Active" : "Inactive"}
               </Text>
             </View>
@@ -597,11 +1170,35 @@ export default function TenantDetailsScreen({ route, navigation }) {
         </LinearGradient>
 
         {/* Screen Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.screenTabs}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.screenTabs}
+        >
           {TABS.map((t) => (
-            <TouchableOpacity key={t.key} style={[styles.screenTab, screenTab === t.key && styles.screenTabActive]} onPress={() => { setIsEditing(false); setScreenTab(t.key); }}>
-              <Text style={[styles.screenTabText, screenTab === t.key && styles.screenTabTextActive, F.semibold]}>{t.label}</Text>
-              {screenTab === t.key && <View style={styles.screenTabIndicator} />}
+            <TouchableOpacity
+              key={t.key}
+              style={[
+                styles.screenTab,
+                screenTab === t.key && styles.screenTabActive,
+              ]}
+              onPress={() => {
+                setIsEditing(false);
+                setScreenTab(t.key);
+              }}
+            >
+              <Text
+                style={[
+                  styles.screenTabText,
+                  screenTab === t.key && styles.screenTabTextActive,
+                  F.semibold,
+                ]}
+              >
+                {t.label}
+              </Text>
+              {screenTab === t.key && (
+                <View style={styles.screenTabIndicator} />
+              )}
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -611,7 +1208,6 @@ export default function TenantDetailsScreen({ route, navigation }) {
         {screenTab === "profile" && renderProfileTab()}
         {screenTab === "payment" && renderPaymentHistory()}
         {screenTab === "activity" && renderActivityLogs()}
-
       </ScrollView>
 
       {/* Edit / Save Bar */}
@@ -622,15 +1218,28 @@ export default function TenantDetailsScreen({ route, navigation }) {
               <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
                 <Text style={[styles.cancelBtnText, F.semibold]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-                {saving ? <ActivityIndicator color="#fff" /> : <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>}
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={handleSave}
+                disabled={saving}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>
+                )}
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity style={styles.editBtn} onPress={() => setIsEditing(true)}>
+            <TouchableOpacity
+              style={styles.editBtn}
+              onPress={() => setIsEditing(true)}
+            >
               <Ionicons name="create-outline" size={18} color="#fff" />
               <Text style={[styles.editBtnText, F.semibold]}>
-                {screenTab === "basic" ? "Edit Basic Details" : "Edit Profile Details"}
+                {screenTab === "basic"
+                  ? "Edit Basic Details"
+                  : "Edit Profile Details"}
               </Text>
             </TouchableOpacity>
           )}
@@ -639,26 +1248,61 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
       {/* Three-dot Menu Modal */}
       <Modal visible={showMenu} transparent animationType="fade">
-        <TouchableOpacity style={styles.menuOverlay} onPress={() => setShowMenu(false)} activeOpacity={1}>
+        <TouchableOpacity
+          style={styles.menuOverlay}
+          onPress={() => setShowMenu(false)}
+          activeOpacity={1}
+        >
           <View style={styles.menuContainer}>
             {tenantStatus === "active" && (
-              <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenu(false); updateStatus("notice_period"); }}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => {
+                  setShowMenu(false);
+                  updateStatus("notice_period");
+                }}
+              >
                 <Ionicons name="time-outline" size={18} color="#B45309" />
-                <Text style={[styles.menuItemText, F.semibold]}>Mark as Notice Period</Text>
+                <Text style={[styles.menuItemText, F.semibold]}>
+                  Mark as Notice Period
+                </Text>
               </TouchableOpacity>
             )}
 
             {(tenantStatus === "notice" || tenantStatus === "left") && (
-              <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenu(false); updateStatus("active"); }}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => handleActivate(tenantStatus)}
+              >
                 <Ionicons name="checkmark-outline" size={18} color="#16A34A" />
-                <Text style={[styles.menuItemText, F.semibold]}>Mark as Active</Text>
+                <Text style={[styles.menuItemText, F.semibold]}>
+                  Mark as Active
+                </Text>
               </TouchableOpacity>
             )}
 
             {tenantStatus !== "left" && (
-              <TouchableOpacity style={[styles.menuItem, styles.menuItemDanger]} onPress={() => { setShowMenu(false); vacateTenant(); }}>
-                <Ionicons name="person-remove-outline" size={18} color="#EF4444" />
-                <Text style={[styles.menuItemText, styles.menuItemTextDanger, F.semibold]}>Vacate Tenant</Text>
+              <TouchableOpacity
+                style={[styles.menuItem, styles.menuItemDanger]}
+                onPress={() => {
+                  setShowMenu(false);
+                  vacateTenant();
+                }}
+              >
+                <Ionicons
+                  name="person-remove-outline"
+                  size={18}
+                  color="#EF4444"
+                />
+                <Text
+                  style={[
+                    styles.menuItemText,
+                    styles.menuItemTextDanger,
+                    F.semibold,
+                  ]}
+                >
+                  Vacate Tenant
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -667,43 +1311,151 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
       {/* Full Image Modal */}
       <Modal visible={!!showImage} transparent>
-        <TouchableOpacity style={styles.modalContainer} onPress={() => setShowImage(false)}>
+        <TouchableOpacity
+          style={styles.modalContainer}
+          onPress={() => setShowImage(false)}
+        >
           <Image source={{ uri: showImage }} style={styles.fullImage} />
         </TouchableOpacity>
       </Modal>
 
-      {/* Room Change Modal */}
+      {/* Room Change / Activation Modal */}
       <Modal visible={showRoomModal} transparent animationType="slide">
         <View style={styles.modalBg}>
           <View style={styles.roomModal}>
-            <Text style={[styles.modalTitle, F.bold]}>Change Room</Text>
+            <Text style={[styles.modalTitle, F.bold]}>
+              {activationMode ? "Select Room to Activate" : "Change Room"}
+            </Text>
+            {activationMode && (
+              <Text
+                style={{
+                  color: "#6B7280",
+                  fontSize: 12,
+                  marginBottom: 12,
+                  textAlign: "center",
+                }}
+              >
+                This tenant was vacated. Choose a room to reactivate them.
+              </Text>
+            )}
             {availableRooms.length === 0 ? (
-              <Text style={{ color: "#666", textAlign: "center", marginVertical: 20 }}>No rooms available</Text>
+              <Text
+                style={{
+                  color: "#666",
+                  textAlign: "center",
+                  marginVertical: 20,
+                }}
+              >
+                No rooms available
+              </Text>
             ) : (
-              availableRooms.map((r) => (
-                <TouchableOpacity
-                  key={r._id || r.id}
-                  style={[styles.roomOption, selectedNewRoom?._id === r._id && styles.roomOptionSelected]}
-                  onPress={() => setSelectedNewRoom(r)}
-                >
-                  <View>
-                    <Text style={{ fontWeight: "600" }}>Room {r.roomNumber || r.room_number}</Text>
-                    <Text style={{ fontSize: 12, color: "#666" }}>
-                      {r.capacity} beds • {r.type}
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={{ maxHeight: 320 }}
+              >
+                {availableRooms.map((r) => (
+                  <TouchableOpacity
+                    key={r._id || r.id}
+                    style={[
+                      styles.roomOption,
+                      selectedNewRoom?._id === r._id &&
+                        styles.roomOptionSelected,
+                    ]}
+                    onPress={() => setSelectedNewRoom(r)}
+                  >
+                    <View>
+                      <Text style={{ fontWeight: "600" }}>
+                        Room {r.roomNumber || r.room_number}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: "#666" }}>
+                        {r.capacity} beds • {r.type}
+                      </Text>
+                    </View>
+                    <Text>
+                      {r.occupiedBeds || 0}/{r.capacity}
                     </Text>
-                  </View>
-                  <Text>{(r.occupiedBeds || 0)}/{r.capacity}</Text>
-                </TouchableOpacity>
-              ))
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
             )}
             <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
-              <TouchableOpacity style={[styles.modalBtn, { flex: 1, backgroundColor: "#f3f4f6" }]} onPress={() => setShowRoomModal(false)}>
+              <TouchableOpacity
+                style={[
+                  styles.modalBtn,
+                  { flex: 1, backgroundColor: "#f3f4f6" },
+                ]}
+                onPress={() => {
+                  setShowRoomModal(false);
+                  setActivationMode(false);
+                  setSelectedNewRoom(null);
+                }}
+              >
                 <Text style={{ textAlign: "center" }}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { flex: 1, backgroundColor: "#1a1a4e" }]} onPress={changeRoom} disabled={changingRoom}>
-                <Text style={{ color: "#fff", textAlign: "center" }}>{changingRoom ? "Saving..." : "Save"}</Text>
+              <TouchableOpacity
+                style={[
+                  styles.modalBtn,
+                  { flex: 1, backgroundColor: "#1a1a4e" },
+                ]}
+                onPress={activationMode ? confirmActivateWithRoom : changeRoom}
+                disabled={changingRoom}
+              >
+                <Text style={{ color: "#fff", textAlign: "center" }}>
+                  {changingRoom
+                    ? "Saving..."
+                    : activationMode
+                      ? "Activate"
+                      : "Save"}
+                </Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Application Form Preview Modal */}
+      <Modal
+        visible={appFormPreviewVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAppFormPreviewVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.previewModalContent}>
+            <View style={styles.previewModalHeader}>
+              <Text style={[styles.previewModalTitle, F.bold]}>
+                Application Form Preview
+              </Text>
+              <TouchableOpacity onPress={() => setAppFormPreviewVisible(false)}>
+                <Ionicons name="close" size={24} color="#374151" />
+              </TouchableOpacity>
+            </View>
+
+            {appFormHtml ? (
+              <WebView
+                originWhitelist={["*"]}
+                source={{ html: appFormHtml }}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+
+            <TouchableOpacity
+              style={styles.downloadBtn}
+              onPress={downloadApplicationForm}
+              disabled={appFormGenerating}
+              activeOpacity={0.85}
+            >
+              {appFormGenerating ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="download-outline" size={20} color="#fff" />
+                  <Text style={[styles.downloadBtnText, F.semibold]}>
+                    Download / Share PDF
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -713,30 +1465,57 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
 /* ─── Reusable Components ─── */
 
-function ExpandableSection({ title, icon, isExpanded, onToggle, children, isEditing }) {
+function ExpandableSection({
+  title,
+  icon,
+  isExpanded,
+  onToggle,
+  children,
+  isEditing,
+}) {
   return (
     <View style={styles.sectionCard}>
-      <TouchableOpacity style={styles.sectionHeader} onPress={onToggle} activeOpacity={0.8}>
+      <TouchableOpacity
+        style={styles.sectionHeader}
+        onPress={onToggle}
+        activeOpacity={0.8}
+      >
         <View style={styles.sectionHeaderLeft}>
           <View style={styles.sectionIconBox}>
             <Ionicons name={icon} size={18} color="#1a1a4e" />
           </View>
           <Text style={[styles.sectionTitle, F.bold]}>{title}</Text>
         </View>
-        <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={18} color="#6B7280" />
+        <Ionicons
+          name={isExpanded ? "chevron-up" : "chevron-down"}
+          size={18}
+          color="#6B7280"
+        />
       </TouchableOpacity>
       {isExpanded && <View style={styles.sectionBody}>{children}</View>}
     </View>
   );
 }
 
-function ProfileField({ label, value, edit, onChange, keyboardType, multiline, maxLength }) {
+function ProfileField({
+  label,
+  value,
+  edit,
+  onChange,
+  keyboardType,
+  multiline,
+  maxLength,
+}) {
   return (
     <View style={styles.fieldContainer}>
       <Text style={[styles.fieldLabel, F.medium]}>{label}</Text>
       {edit ? (
         <TextInput
-          style={[styles.fieldInput, multiline && styles.fieldInputMultiline, F.regular]}
+          style={[
+            styles.fieldInput,
+            multiline && styles.fieldInputMultiline,
+            F.regular,
+          ]}
           value={value}
           onChangeText={onChange}
           keyboardType={keyboardType}
@@ -746,7 +1525,10 @@ function ProfileField({ label, value, edit, onChange, keyboardType, multiline, m
           placeholderTextColor="#9CA3AF"
         />
       ) : (
-        <Text style={[styles.fieldValue, F.semibold]} numberOfLines={multiline ? 3 : 1}>
+        <Text
+          style={[styles.fieldValue, F.semibold]}
+          numberOfLines={multiline ? 3 : 1}
+        >
           {value || EMPTY}
         </Text>
       )}
@@ -770,7 +1552,11 @@ function InfoRow({ icon, label, value }) {
 
 function IdProofThumb({ label, uri, onPress }) {
   return (
-    <TouchableOpacity style={styles.idThumb} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity
+      style={styles.idThumb}
+      onPress={onPress}
+      activeOpacity={0.85}
+    >
       <Image source={{ uri }} style={styles.idThumbImage} />
       <Text style={[styles.idThumbLabel, F.medium]} numberOfLines={1}>
         {label}
@@ -1243,7 +2029,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     resizeMode: "contain",
   },
-  modalBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 20 },
+  modalBg: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    padding: 20,
+  },
   roomModal: { backgroundColor: "#fff", borderRadius: 16, padding: 20 },
   modalTitle: { fontSize: 18, color: "#1a1a4e", marginBottom: 16 },
   roomOption: {
@@ -1258,4 +2049,44 @@ const styles = StyleSheet.create({
   },
   roomOptionSelected: { borderColor: "#1a1a4e", backgroundColor: "#eef2ff" },
   modalBtn: { padding: 14, borderRadius: 10 },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  previewModalContent: {
+    flex: 1,
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    marginTop: 40,
+    overflow: "hidden",
+  },
+  previewModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+  },
+  previewModalTitle: {
+    fontSize: 17,
+    color: "#111827",
+  },
+  downloadBtn: {
+    backgroundColor: "#1a1a4e",
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 16,
+    margin: 16,
+    borderRadius: 16,
+    gap: 10,
+  },
+  downloadBtnText: {
+    color: "#fff",
+    fontSize: 15,
+  },
 });

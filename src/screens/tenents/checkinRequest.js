@@ -1,6 +1,6 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState, useEffect } from "react";
-import {
-    View,
+import { View,
     Text,
     StyleSheet,
     FlatList,
@@ -9,10 +9,8 @@ import {
     Modal,
     TextInput,
     Image,
-    Alert,
     ActivityIndicator,
-    ScrollView,
-} from "react-native";
+    ScrollView } from "react-native";
 import { Ionicons, FontAwesome5, MaterialIcons } from "@expo/vector-icons";
 import AppLayout from "../../layout/AppLayout";
 import { useNavigation } from "@react-navigation/native";
@@ -240,12 +238,12 @@ const availableRooms = roomData.filter((room) => {
 
     const approveRequest = async () => {
         if (!selectedRoom) {
-            Alert.alert("Error", "Please select a room");
+            showAlert("Error", "Please select a room");
             return;
         }
 
         if (!rent || isNaN(rent) || parseFloat(rent) <= 0) {
-            Alert.alert("Error", "Please enter a valid rent amount");
+            showAlert("Error", "Please enter a valid rent amount");
             return;
         }
 
@@ -284,7 +282,7 @@ const availableRooms = roomData.filter((room) => {
                 },
             });
 
-            Alert.alert(
+            showAlert(
                 "Success",
                 "Tenant added successfully! Payment records have been created."
             );
@@ -298,7 +296,7 @@ const availableRooms = roomData.filter((room) => {
             fetchRooms();
         } catch (err) {
             console.log("approveRequest error:", err);
-            Alert.alert(
+            showAlert(
                 "Error",
                 "Failed to approve request. Please try again."
             );
@@ -317,7 +315,7 @@ const availableRooms = roomData.filter((room) => {
 
             setRejectModal(false);
 
-            Alert.alert("Rejected", "Request Rejected");
+            showAlert("Rejected", "Request Rejected");
 
             fetchRequests();
         } catch (err) {

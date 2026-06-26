@@ -1,6 +1,6 @@
+import { showAlert } from "../services/alertService";
 import React, { useState, useCallback } from "react";
-import {
-    View,
+import { View,
     Text,
     TextInput,
     ScrollView,
@@ -9,12 +9,11 @@ import {
     Dimensions,
     ActivityIndicator,
     Image,
-    Alert,
-    RefreshControl,
-} from "react-native";
+    RefreshControl } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "@react-navigation/native";
+import { Swipeable, GestureHandlerRootView } from "react-native-gesture-handler";
 import AppLayout from "../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../helper/color";
 import * as DocumentPicker from "expo-document-picker";
@@ -32,7 +31,10 @@ const F = {
 
 export default function TenantsScreen({ navigation }) {
     const [activeTab, setActiveTab] = useState("Tenants");
-    const [filter, setFilter] = useState("Tenants");
+    const [filter, setFilter] = useState("Active");
+    const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+    const [stayTypeFilter, setStayTypeFilter] = useState("Stay Type");
+    const [showStayTypeDropdown, setShowStayTypeDropdown] = useState(false);
     const [search, setSearch] = useState("");
     const [tenants, setTenants] = useState([]);
 
@@ -45,7 +47,8 @@ export default function TenantsScreen({ navigation }) {
         navigation.navigate(tab);
     };
 
-    const filters = ["All", "Active", "Vacated", "Notice", "Due", "Daily Stay", "Monthly Stay"];
+    const filters = ["All", "Active", "Vacated", "Notice", "Due"];
+    const stayTypeOptions = ["Stay Type", "Daily Stay", "Monthly Stay"];
 
     const onRefresh = async () => {
         setRefreshing(true);
@@ -66,7 +69,7 @@ export default function TenantsScreen({ navigation }) {
             const month = String(new Date().getMonth() + 1);
             const year = String(new Date().getFullYear());
 
-            const res = await API.get(`/tenants?pgId=${pgId}&month=${month}&year=${year}`);
+            const res = await API.get(`/tenants?pgId=${pgId}&month=${month}&year=${year}&limit=1000`);
 
             let tenantsData = [];
             if (res && res.data && Array.isArray(res.data.data)) {
@@ -100,6 +103,83 @@ export default function TenantsScreen({ navigation }) {
         }
     };
 
+    const handleDeleteTenant = (tenant) => {
+        showAlert(
+            "Delete Tenant",
+            `Are you sure you want to permanently delete ${tenant.name || tenant.tenantName || "this tenant"}?`,
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: async () => {
+                        try {
+                            await API.delete(`/tenants/${tenant._id || tenant.id}`);
+                            await loadTenants();
+                            await fetchRequestCount();
+                            showAlert("Deleted", "Tenant deleted permanently.");
+                        } catch (e) {
+                            console.log("Error deleting tenant:", e);
+                            showAlert("Error", "Failed to delete tenant.");
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+    const handleVacateTenant = (tenant) => {
+        showAlert(
+            "Vacate Tenant",
+            `Mark ${tenant.name || tenant.tenantName || "this tenant"} as vacated?`,
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Vacate",
+                    onPress: async () => {
+                        try {
+                            await API.patch(`/tenants/${tenant._id || tenant.id}/status`, { status: "vacated" });
+                            await loadTenants();
+                            showAlert("Vacated", "Tenant marked as vacated.");
+                        } catch (e) {
+                            console.log("Error vacating tenant:", e);
+                            showAlert("Error", "Failed to vacate tenant.");
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+    const renderRightActions = (tenant) => {
+        const status = tenant.status || tenant.tenantStatus;
+        const isVacated = status === "moved_out" || status === "left" || status === "vacated";
+
+        return (
+            <View style={styles.actionsContainer}>
+                {isVacated ? (
+                    <TouchableOpacity
+                        style={styles.deleteAction}
+                        onPress={() => handleDeleteTenant(tenant)}
+                        activeOpacity={0.8}
+                    >
+                        <Ionicons name="trash-outline" size={22} color="#fff" />
+                        <Text style={styles.actionText}>Delete</Text>
+                    </TouchableOpacity>
+                ) : (
+                    <TouchableOpacity
+                        style={styles.vacateAction}
+                        onPress={() => handleVacateTenant(tenant)}
+                        activeOpacity={0.8}
+                    >
+                        <Ionicons name="log-out-outline" size={22} color="#fff" />
+                        <Text style={styles.actionText}>Vacate</Text>
+                    </TouchableOpacity>
+                )}
+            </View>
+        );
+    };
+
     useFocusEffect(
         useCallback(() => {
             loadTenants();
@@ -128,16 +208,16 @@ export default function TenantsScreen({ navigation }) {
                 name.endsWith(".xlsx") ||
                 name.endsWith(".xls")
             ) {
-                Alert.alert("Import Successful", `Selected file: ${file.name}`);
+                showAlert("Import Successful", `Selected file: ${file.name}`);
                 // later you can parse excel here
             } else {
-                Alert.alert(
+                showAlert(
                     "Invalid Format",
                     "Only Excel (.xlsx, .xls) and PDF files are allowed."
                 );
             }
         } catch (error) {
-            Alert.alert("Error", "Something went wrong while importing file.");
+            showAlert("Error", "Something went wrong while importing file.");
         }
     };
 
@@ -146,15 +226,6 @@ export default function TenantsScreen({ navigation }) {
     const activeTenants = tenants.filter(t => (t.status || t.tenantStatus) === "active");
     const paidTenants = activeTenants.filter(t => t.paidThisMonth || t.paid_this_month > 0);
     const dueTenants = activeTenants.filter(t => !t.paidThisMonth && t.paid_this_month === 0);
-    const dailyStayTenants = tenants.filter(t => {
-        const stayType = (t.stayType || t.stay_type || t.rentType || t.rent_type || "").toLowerCase();
-        return stayType === "daily" || stayType === "daily stay";
-    });
-    const monthlyStayTenants = tenants.filter(t => {
-        const stayType = (t.stayType || t.stay_type || t.rentType || t.rent_type || "").toLowerCase();
-        return stayType === "monthly" || stayType === "monthly stay";
-    });
-
     /* ---------------- FILTER ---------------- */
 
     const filteredTenants = tenants
@@ -167,17 +238,25 @@ export default function TenantsScreen({ navigation }) {
             if (filter === "Notice") return status === "notice_period" || status === "notice";
             if (filter === "Due")
                 return status === "active" && !(t.paidThisMonth || t.paid_this_month > 0);
-            if (filter === "Daily Stay")
-                return stayType === "daily" || stayType === "daily stay";
-            if (filter === "Monthly Stay")
-                return stayType === "monthly" || stayType === "monthly stay";
+            return true;
+        })
+        .filter(t => {
+            if (stayTypeFilter === "Stay Type") return true;
+            const stayType = (t.stayType || t.stay_type || t.rentType || t.rent_type || "").toLowerCase();
+            if (stayTypeFilter === "Daily Stay") return stayType === "daily" || stayType === "daily stay";
+            if (stayTypeFilter === "Monthly Stay") return stayType === "monthly" || stayType === "monthly stay";
             return true;
         })
         .filter(t =>
             (t.name || t.tenantName || "").toLowerCase().includes(search.toLowerCase()) ||
             (t.phone || "").includes(search) ||
             (t.roomNumber || t.room_number || "").toLowerCase().includes(search.toLowerCase())
-        );
+        )
+        .sort((a, b) => {
+            const nameA = (a.name || a.tenantName || "").toLowerCase();
+            const nameB = (b.name || b.tenantName || "").toLowerCase();
+            return nameA.localeCompare(nameB);
+        });
 
     if (loading) {
         return (
@@ -201,37 +280,66 @@ export default function TenantsScreen({ navigation }) {
             onTabChange={handleTabChange}
             navigation={navigation}
         >
+            <GestureHandlerRootView style={{ flex: 1 }}>
             <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
 
-                {/* Search */}
-                <View style={styles.searchBox}>
-                    <Ionicons name="search-outline" size={18} color="#9CA3AF" />
-                    <TextInput
-                        placeholder="Search by name, room, or phone..."
-                        style={styles.searchInput}
-                        value={search}
-                        onChangeText={setSearch}
-                        placeholderTextColor="#9CA3AF"
-                    />
-                </View>
+                {/* Search + Filter */}
+                <View style={styles.searchFilterRow}>
+                    <View style={styles.searchBox}>
+                        <Ionicons name="search-outline" size={18} color="#9CA3AF" />
+                        <TextInput
+                            placeholder="Search by name, room, or phone..."
+                            style={styles.searchInput}
+                            value={search}
+                            onChangeText={setSearch}
+                            placeholderTextColor="#9CA3AF"
+                        />
+                    </View>
 
-                {/* Filters */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 12 }}>
-                    {filters.map((item) => {
-                        const isActive = filter === item;
-                        return (
-                            <TouchableOpacity
-                                key={item}
-                                onPress={() => setFilter(item)}
-                                style={[styles.filterTab, isActive && styles.activeFilter]}
-                            >
-                                <Text style={[styles.filterText, isActive && { color: "#fff" }]}>
-                                    {item}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </ScrollView>
+                    <View style={styles.filterDropdownWrapper}>
+                        <TouchableOpacity
+                            style={styles.filterDropdownTrigger}
+                            onPress={() => setShowFilterDropdown(!showFilterDropdown)}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={styles.filterDropdownTriggerText}>{filter}</Text>
+                            <Ionicons
+                                name={showFilterDropdown ? "chevron-up" : "chevron-down"}
+                                size={16}
+                                color="#1a1a4e"
+                            />
+                        </TouchableOpacity>
+
+                        {showFilterDropdown && (
+                            <View style={styles.filterDropdownList}>
+                                <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={{ maxHeight: 260 }}>
+                                    {filters.map((item) => (
+                                        <TouchableOpacity
+                                            key={item}
+                                            style={[
+                                                styles.filterDropdownItem,
+                                                filter === item && styles.filterDropdownItemActive,
+                                            ]}
+                                            onPress={() => {
+                                                setFilter(item);
+                                                setShowFilterDropdown(false);
+                                            }}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.filterDropdownItemText,
+                                                    filter === item && styles.filterDropdownItemTextActive,
+                                                ]}
+                                            >
+                                                {item}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            </View>
+                        )}
+                    </View>
+                </View>
 
                 {/* Add Tenant */}
                 <View style={styles.actionRow}>
@@ -255,23 +363,50 @@ export default function TenantsScreen({ navigation }) {
                     </TouchableOpacity>
                 </View>
 
-                {/* Security Deposits */}
-                <TouchableOpacity
-                    style={styles.depositCard}
-                    onPress={() => navigation.navigate("SecurityDeposits")}
-                    activeOpacity={0.85}
-                >
-                    <View style={styles.depositCardLeft}>
-                        <View style={styles.depositIconBox}>
-                            <Ionicons name="wallet-outline" size={20} color="#1a1a4e" />
+                {/* Stay Type Filter */}
+                <View style={styles.stayTypeDropdownWrapperStandalone}>
+                    <TouchableOpacity
+                        style={styles.stayTypeDropdownTriggerStandalone}
+                        onPress={() => setShowStayTypeDropdown(!showStayTypeDropdown)}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.stayTypeDropdownTriggerText}>{stayTypeFilter}</Text>
+                        <Ionicons
+                            name={showStayTypeDropdown ? "chevron-up" : "chevron-down"}
+                            size={16}
+                            color="#1a1a4e"
+                        />
+                    </TouchableOpacity>
+
+                    {showStayTypeDropdown && (
+                        <View style={styles.stayTypeDropdownList}>
+                            <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={{ maxHeight: 180 }}>
+                                {stayTypeOptions.map((item) => (
+                                    <TouchableOpacity
+                                        key={item}
+                                        style={[
+                                            styles.stayTypeDropdownItem,
+                                            stayTypeFilter === item && styles.stayTypeDropdownItemActive,
+                                        ]}
+                                        onPress={() => {
+                                            setStayTypeFilter(item);
+                                            setShowStayTypeDropdown(false);
+                                        }}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.stayTypeDropdownItemText,
+                                                stayTypeFilter === item && styles.stayTypeDropdownItemTextActive,
+                                            ]}
+                                        >
+                                            {item}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
                         </View>
-                        <View>
-                            <Text style={[styles.depositCardTitle, F.semibold]}>Security Deposits</Text>
-                            <Text style={[styles.depositCardSub, F.regular]}>View all tenant deposits</Text>
-                        </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-                </TouchableOpacity>
+                    )}
+                </View>
 
                 {/* Summary */}
                 <View style={styles.summaryRow}>
@@ -293,26 +428,6 @@ export default function TenantsScreen({ navigation }) {
                         </Text>
                         <Text style={styles.summaryLabel}>Due</Text>
                     </View>
-                </View>
-
-                {/* Daily / Monthly Summary */}
-                <View style={styles.stayTypeSummary}>
-                    <TouchableOpacity
-                        onPress={() => setFilter(filter === 'Daily Stay' ? 'All' : 'Daily Stay')}
-                        style={[styles.stayTypeSummaryCard, filter === 'Daily Stay' && styles.stayTypeSummaryCardActive]}
-                    >
-                        <Ionicons name="today" size={16} color={filter === 'Daily Stay' ? '#fff' : '#6366F1'} />
-                        <Text style={[styles.stayTypeSummaryLabel, filter === 'Daily Stay' && styles.stayTypeSummaryTextActive]}>Short Stay</Text>
-                        <Text style={[styles.stayTypeSummaryValue, filter === 'Daily Stay' && styles.stayTypeSummaryTextActive]}>{dailyStayTenants.length}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        onPress={() => setFilter(filter === 'Monthly Stay' ? 'All' : 'Monthly Stay')}
-                        style={[styles.stayTypeSummaryCard, filter === 'Monthly Stay' && styles.stayTypeSummaryCardActive]}
-                    >
-                        <Ionicons name="calendar" size={16} color={filter === 'Monthly Stay' ? '#fff' : '#F59E0B'} />
-                        <Text style={[styles.stayTypeSummaryLabel, filter === 'Monthly Stay' && styles.stayTypeSummaryTextActive]}>Monthly Stay</Text>
-                        <Text style={[styles.stayTypeSummaryValue, filter === 'Monthly Stay' && styles.stayTypeSummaryTextActive]}>{monthlyStayTenants.length}</Text>
-                    </TouchableOpacity>
                 </View>
 
                 <Text style={styles.totalText}>
@@ -340,111 +455,186 @@ export default function TenantsScreen({ navigation }) {
                     const status = tenant.status || tenant.tenantStatus;
 
                     return (
-                        <TouchableOpacity
+                        <Swipeable
                             key={tenant._id || tenant.id}
-                            onPress={() => navigation.navigate("TenentDetail", { id: tenant._id || tenant.id })}
-                            style={styles.card}
+                            renderRightActions={() => renderRightActions(tenant)}
+                            friction={2}
+                            rightThreshold={40}
                         >
-                            <View style={styles.cardHeader}>
-                                {tenant.userPhoto ? (
-                                    <Image source={{ uri: tenant.userPhoto }} style={styles.avatarPhoto} />
-                                ) : (
-                                    <View style={[styles.avatar, isDaily && styles.avatarDaily, isMonthly && styles.avatarMonthly]}>
-                                        <Text style={{ color: "#fff", fontWeight: "600" }}>
-                                            {(tenant.name || tenant.tenantName || "").slice(0, 2).toUpperCase()}
-                                        </Text>
-                                    </View>
-                                )}
-
-                                <View style={{ flex: 1, marginLeft: 12 }}>
-                                    <Text style={styles.name}>{tenant.name || tenant.tenantName}</Text>
-                                    <View style={styles.roomRow}>
-                                        <Ionicons name="location-outline" size={12} color="#6B7280" />
-                                        <Text style={styles.room}>Room {tenant.roomNumber || tenant.room_number}</Text>
-                                    </View>
-                                    {/* Stay Type Badge */}
-                                    {stayType && (
-                                        <View style={[
-                                            styles.stayTypeBadge,
-                                            isDaily && styles.stayTypeBadgeDaily,
-                                            isMonthly && styles.stayTypeBadgeMonthly,
-                                        ]}>
-                                            <Ionicons
-                                                name={isDaily ? "today" : "calendar"}
-                                                size={10}
-                                                color={isDaily ? "#6366F1" : "#F59E0B"}
-                                            />
-                                            <Text style={[
-                                                styles.stayTypeBadgeText,
-                                                isDaily && { color: "#6366F1" },
-                                                isMonthly && { color: "#F59E0B" },
-                                            ]}>
-                                                {stayType.charAt(0).toUpperCase() + stayType.slice(1)}
+                            <TouchableOpacity
+                                onPress={() => navigation.navigate("TenentDetail", { id: tenant._id || tenant.id })}
+                                style={styles.card}
+                                activeOpacity={0.9}
+                            >
+                                <View style={styles.cardHeader}>
+                                    {tenant.userPhoto ? (
+                                        <Image source={{ uri: tenant.userPhoto }} style={styles.avatarPhoto} />
+                                    ) : (
+                                        <View style={[styles.avatar, isDaily && styles.avatarDaily, isMonthly && styles.avatarMonthly]}>
+                                            <Text style={{ color: "#fff", fontWeight: "600" }}>
+                                                {(tenant.name || tenant.tenantName || "").slice(0, 2).toUpperCase()}
                                             </Text>
                                         </View>
                                     )}
-                                </View>
 
-                                <View>
-                                    {status === "active" && (
-                                        <View>
-                                            <View style={styles.activeBadge}>
-                                                <Text style={styles.badgeText}>Active</Text>
-                                            </View>
-                                            <View
-                                                style={[
-                                                    styles.paidBadge,
-                                                    { backgroundColor: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#D1FAE5" : "#FEE2E2" }
-                                                ]}
-                                            >
-                                                <Text
-                                                    style={{
-                                                        fontSize: 10,
-                                                        color: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#16A34A" : "red",
-                                                    }}
-                                                >
-                                                    {(tenant.paidThisMonth || tenant.paid_this_month > 0) ? "Paid" : "Amount Due"}
+                                    <View style={{ flex: 1, marginLeft: 12, marginRight: 12 }}>
+                                        <Text style={styles.name} numberOfLines={1}>{tenant.name || tenant.tenantName}</Text>
+                                        <View style={styles.roomRow}>
+                                            <Ionicons name="location-outline" size={12} color="#6B7280" />
+                                            <Text style={styles.room} numberOfLines={1}>Room {tenant.roomNumber || tenant.room_number}</Text>
+                                        </View>
+                                        {/* Stay Type Badge */}
+                                        {stayType && (
+                                            <View style={[
+                                                styles.stayTypeBadge,
+                                                isDaily && styles.stayTypeBadgeDaily,
+                                                isMonthly && styles.stayTypeBadgeMonthly,
+                                            ]}>
+                                                <Ionicons
+                                                    name={isDaily ? "today" : "calendar"}
+                                                    size={10}
+                                                    color={isDaily ? "#6366F1" : "#F59E0B"}
+                                                />
+                                                <Text style={[
+                                                    styles.stayTypeBadgeText,
+                                                    isDaily && { color: "#6366F1" },
+                                                    isMonthly && { color: "#F59E0B" },
+                                                ]}>
+                                                    {stayType.charAt(0).toUpperCase() + stayType.slice(1)}
                                                 </Text>
                                             </View>
-                                        </View>
-                                    )}
+                                        )}
+                                    </View>
 
-                                    {(status === "notice_period" || status === "notice") && (
-                                        <View style={[styles.activeBadge, { backgroundColor: "#FEF3C7" }]}>
-                                            <Text style={[styles.badgeText, { color: "#92400E" }]}>Notice</Text>
-                                        </View>
-                                    )}
+                                    <View style={styles.badgeColumn}>
+                                        {status === "active" && (
+                                            <>
+                                                <View style={styles.activeBadge}>
+                                                    <Text style={styles.badgeText}>Active</Text>
+                                                </View>
+                                                <View
+                                                    style={[
+                                                        styles.paidBadge,
+                                                        { backgroundColor: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#D1FAE5" : "#FEE2E2" }
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={{
+                                                            fontSize: 10,
+                                                            color: (tenant.paidThisMonth || tenant.paid_this_month > 0) ? "#16A34A" : "red",
+                                                        }}
+                                                    >
+                                                        {(tenant.paidThisMonth || tenant.paid_this_month > 0) ? "Paid" : "Due"}
+                                                    </Text>
+                                                </View>
+                                            </>
+                                        )}
 
-                                    {(status === "moved_out" || status === "left" || status === "vacated") && (
-                                        <View style={[styles.activeBadge, { backgroundColor: "#FEE2E2" }]}>
-                                            <Text style={[styles.badgeText, { color: "#DC2626" }]}>Vacated</Text>
-                                        </View>
-                                    )}
+                                        {(status === "notice_period" || status === "notice") && (
+                                            <View style={[styles.activeBadge, { backgroundColor: "#FEF3C7" }]}>
+                                                <Text style={[styles.badgeText, { color: "#92400E" }]}>Notice</Text>
+                                            </View>
+                                        )}
+
+                                        {(status === "moved_out" || status === "left" || status === "vacated") && (
+                                            <View style={[styles.activeBadge, { backgroundColor: "#FEE2E2" }]}>
+                                                <Text style={[styles.badgeText, { color: "#DC2626" }]}>Vacated</Text>
+                                            </View>
+                                        )}
+                                    </View>
                                 </View>
-                            </View>
-                        </TouchableOpacity>
+                            </TouchableOpacity>
+                        </Swipeable>
                     );
                 })}
 
             </ScrollView>
+            </GestureHandlerRootView>
         </AppLayout>
     );
 }
 
 const styles = StyleSheet.create({
+    searchFilterRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 10,
+        marginBottom: 12,
+    },
     searchBox: {
+        flex: 1,
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#F3F4F6",
+        backgroundColor: "#fff",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
         paddingHorizontal: 14,
         paddingVertical: 10,
         borderRadius: 12,
+        height: 44,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.04,
+        shadowRadius: 4,
+        elevation: 2,
     },
     searchInput: {
         flex: 1,
         marginLeft: 10,
-        fontSize: 14,
+        fontSize: 17,
         color: "#111827",
+        paddingVertical: 0,
+    },
+
+    filterDropdownWrapper: {
+        width: 120,
+        position: "relative",
+    },
+    filterDropdownTrigger: {
+        height: 44,
+        backgroundColor: "#fff",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+    },
+    filterDropdownTriggerText: {
+        fontSize: 13,
+        color: "#111827",
+        fontWeight: "600",
+    },
+    filterDropdownList: {
+        backgroundColor: "#fff",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        borderRadius: 12,
+        marginTop: 6,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    filterDropdownItem: {
+        paddingHorizontal: 12,
+        paddingVertical: 11,
+        borderBottomWidth: 1,
+        borderBottomColor: "#F3F4F6",
+    },
+    filterDropdownItemActive: {
+        backgroundColor: "#F5F3FF",
+    },
+    filterDropdownItemText: {
+        fontSize: 13,
+        color: "#374151",
+        fontWeight: "500",
+    },
+    filterDropdownItemTextActive: {
+        color: "#1a1a4e",
+        fontWeight: "700",
     },
 
     actionRow: {
@@ -470,25 +660,6 @@ const styles = StyleSheet.create({
         fontWeight: "600",
     },
 
-    filterTab: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
-        backgroundColor: "#F3F4F6",
-        marginRight: 10,
-        borderWidth: 0.1,
-        elevation: 5,
-    },
-
-    activeFilter: {
-        backgroundColor: "#1a1a4e",
-    },
-
-    filterText: {
-        fontSize: 13,
-        color: "#6B7280",
-    },
-
     addBtn: {
         flexDirection: "row",
         justifyContent: "center",
@@ -503,43 +674,56 @@ const styles = StyleSheet.create({
         marginLeft: 6,
     },
 
-    depositCard: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        backgroundColor: "#fff",
-        borderRadius: 14,
-        padding: 14,
+    stayTypeDropdownWrapperStandalone: {
+        position: "relative",
         marginBottom: 12,
-        borderWidth: 0.5,
-        borderColor: "#F3F4F6",
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 8,
-        elevation: 2,
     },
-    depositCardLeft: {
+    stayTypeDropdownTriggerStandalone: {
+        backgroundColor: "#fff",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        borderRadius: 14,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
         flexDirection: "row",
+        justifyContent: "space-between",
         alignItems: "center",
-        gap: 12,
+        height: 48,
     },
-    depositIconBox: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        backgroundColor: "#E0E7FF",
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    depositCardTitle: {
+    stayTypeDropdownTriggerText: {
         fontSize: 14,
         color: "#111827",
+        fontWeight: "600",
     },
-    depositCardSub: {
-        fontSize: 12,
-        color: "#6B7280",
-        marginTop: 2,
+    stayTypeDropdownList: {
+        backgroundColor: "#fff",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        borderRadius: 14,
+        marginTop: 6,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    stayTypeDropdownItem: {
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: "#F3F4F6",
+    },
+    stayTypeDropdownItemActive: {
+        backgroundColor: "#F5F3FF",
+    },
+    stayTypeDropdownItemText: {
+        fontSize: 14,
+        color: "#374151",
+        fontWeight: "500",
+    },
+    stayTypeDropdownItemTextActive: {
+        color: "#1a1a4e",
+        fontWeight: "700",
     },
 
     summaryRow: {
@@ -554,6 +738,12 @@ const styles = StyleSheet.create({
         padding: 14,
         borderRadius: 14,
         alignItems: "center",
+        marginHorizontal: 4,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.06,
+        shadowRadius: 5,
+        elevation: 3,
     },
 
     summaryValue: {
@@ -564,43 +754,6 @@ const styles = StyleSheet.create({
     summaryLabel: {
         fontSize: 12,
         color: "#6B7280",
-    },
-
-    stayTypeSummary: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        marginVertical: 10,
-    },
-
-    stayTypeSummaryCard: {
-        backgroundColor: "#fff",
-        width: "47%",
-        padding: 14,
-        borderRadius: 14,
-        alignItems: "center",
-        flexDirection: "row",
-        justifyContent: "center",
-        gap: 8,
-        borderWidth: 1,
-        borderColor: "#F3F4F6",
-    },
-    stayTypeSummaryCardActive: {
-        backgroundColor: "#1a1a4e",
-        borderColor: "#1a1a4e",
-    },
-
-    stayTypeSummaryValue: {
-        fontSize: 12,
-        fontWeight: "700",
-        color: "#1a1a4e",
-    },
-
-    stayTypeSummaryLabel: {
-        fontSize: 12,
-        color: "#6B7280",
-    },
-    stayTypeSummaryTextActive: {
-        color: "#fff",
     },
 
     totalText: {
@@ -631,29 +784,36 @@ const styles = StyleSheet.create({
 
     card: {
         backgroundColor: "#fff",
-        padding: 16,
+        padding: 14,
         borderRadius: 16,
-        marginBottom: 16,
+        marginBottom: 12,
+        marginHorizontal: 8,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 6,
+        elevation: 4,
     },
 
     cardHeader: {
         flexDirection: "row",
-        alignItems: "center",
-        marginBottom: 10,
+        alignItems: "flex-start",
     },
 
     avatar: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
         backgroundColor: "#1a1a4e",
         justifyContent: "center",
         alignItems: "center",
+        marginTop: 2,
     },
     avatarPhoto: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        marginTop: 2,
     },
 
     avatarDaily: {
@@ -666,17 +826,20 @@ const styles = StyleSheet.create({
 
     name: {
         fontWeight: "600",
+        fontSize: 15,
+        color: "#111827",
     },
 
     roomRow: {
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
-        marginTop: 2,
+        marginTop: 3,
     },
     room: {
         fontSize: 12,
         color: "#6B7280",
+        flex: 1,
     },
 
     stayTypeBadge: {
@@ -687,7 +850,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 10,
-        marginTop: 4,
+        marginTop: 6,
         alignSelf: "flex-start",
     },
 
@@ -705,24 +868,30 @@ const styles = StyleSheet.create({
         fontWeight: "500",
     },
 
+    badgeColumn: {
+        alignItems: "flex-end",
+        justifyContent: "flex-start",
+        minWidth: 68,
+    },
+
     activeBadge: {
         backgroundColor: "#DCFCE7",
         paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 12,
+        paddingVertical: 3,
+        borderRadius: 10,
         marginBottom: 4,
     },
 
     paidBadge: {
-        backgroundColor: "#D1FAE5",
         paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 12,
+        paddingVertical: 3,
+        borderRadius: 10,
     },
 
     badgeText: {
         fontSize: 10,
         color: "#16A34A",
+        fontWeight: "600",
     },
 
     contactRow: {
@@ -749,5 +918,35 @@ const styles = StyleSheet.create({
         color: "#1a1a4e",
         fontWeight: "600",
         fontSize: 12,
+    },
+
+    actionsContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginBottom: 16,
+        marginLeft: 10,
+        gap: 8,
+    },
+    vacateAction: {
+        backgroundColor: "#F59E0B",
+        justifyContent: "center",
+        alignItems: "center",
+        width: 70,
+        borderRadius: 16,
+        paddingVertical: 8,
+    },
+    deleteAction: {
+        backgroundColor: "#DC2626",
+        justifyContent: "center",
+        alignItems: "center",
+        width: 70,
+        borderRadius: 16,
+        paddingVertical: 8,
+    },
+    actionText: {
+        color: "#fff",
+        fontSize: 11,
+        fontWeight: "700",
+        marginTop: 4,
     },
 });

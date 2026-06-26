@@ -1,6 +1,6 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState, useEffect } from "react";
-import {
-  View,
+import { View,
   Text,
   StyleSheet,
   ScrollView,
@@ -8,9 +8,7 @@ import {
   TouchableOpacity,
   Modal,
   TextInput,
-  Alert,
-  RefreshControl,
-} from "react-native";
+  RefreshControl } from "react-native";
 import { Picker } from "@react-native-picker/picker";
 import { Ionicons, FontAwesome5, MaterialIcons } from "@expo/vector-icons";
 import AppLayout from "../../layout/AppLayout";
@@ -179,7 +177,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
 
   const approveRequest = async () => {
     if (!selectedRoom) {
-      Alert.alert("Error", "Please select a room");
+      showAlert("Error", "Please select a room");
       return;
     }
 
@@ -215,7 +213,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         },
       });
 
-      Alert.alert(
+      showAlert(
         "Success",
         "Tenant added successfully! Payment records have been created."
       );
@@ -223,7 +221,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
       navigation.goBack();
     } catch (err) {
       console.log(err);
-      Alert.alert("Error", "Failed to approve request");
+      showAlert("Error", "Failed to approve request");
     }
   };
 
@@ -241,7 +239,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         owner_id,
       });
 
-      Alert.alert("Rejected", "Tenant Request Rejected");
+      showAlert("Rejected", "Tenant Request Rejected");
 
       navigation.goBack();
     } catch (err) {

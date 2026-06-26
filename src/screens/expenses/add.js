@@ -1,14 +1,12 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState } from "react";
-import {
-  View,
+import { View,
   Text,
   TextInput,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  Alert,
-  ActivityIndicator,
-} from "react-native";
+  ActivityIndicator } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
@@ -42,7 +40,7 @@ export default function AddExpenseScreen({ navigation }) {
   const handleSaveExpense = async () => {
     const error = validateForm();
     if (error) {
-      Alert.alert("Validation Error", error);
+      showAlert("Validation Error", error);
       return;
     }
 
@@ -59,7 +57,7 @@ export default function AddExpenseScreen({ navigation }) {
         note: description || method || "",
       });
 
-      Alert.alert("Success ✅", "Expense recorded successfully", [
+      showAlert("Success ✅", "Expense recorded successfully", [
         { text: "OK", onPress: () => navigation.goBack() },
       ]);
 
@@ -70,7 +68,7 @@ export default function AddExpenseScreen({ navigation }) {
 
     } catch (err) {
       console.log(err);
-      Alert.alert("Error", "Failed to add expense. Please try again.");
+      showAlert("Error", "Failed to add expense. Please try again.");
     } finally {
       setLoading(false);
     }

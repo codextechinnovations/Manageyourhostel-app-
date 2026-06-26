@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
@@ -53,6 +54,42 @@ const AddBankAccount = ({ navigation }) => {
     }
   };
 
+  const uriToBase64 = async (uri) => {
+    if (!uri) return null;
+    if (uri.startsWith("data:image")) return uri;
+    if (uri.startsWith("http")) return uri;
+
+    try {
+      const info = await FileSystem.getInfoAsync(uri);
+      if (!info.exists) {
+        throw new Error("Selected QR file does not exist");
+      }
+
+      let targetUri = uri;
+      // ImagePicker sometimes gives a URI that FileSystem can't read directly.
+      // Copy to cache first as a fallback.
+      try {
+        const cacheUri = FileSystem.cacheDirectory + `qr_upload_${Date.now()}.png`;
+        await FileSystem.copyAsync({ from: uri, to: cacheUri });
+        targetUri = cacheUri;
+      } catch (copyErr) {
+        console.log("QR copy fallback skipped:", copyErr?.message);
+      }
+
+      const base64 = await FileSystem.readAsStringAsync(targetUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      const ext = uri.split("?")[0].split(".").pop()?.toLowerCase() || "png";
+      const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png";
+      return `data:${mime};base64,${base64}`;
+    } catch (err) {
+      console.log("QR base64 conversion error:", err);
+      Alert.alert("QR Upload Failed", "Could not read the selected QR image. Please try again or pick a different image.");
+      return null;
+    }
+  };
+
   const handleSave = async () => {
     if (!pgName || !accountNumber) {
       alert("Please enter PG name and account number.");
@@ -63,6 +100,12 @@ const AddBankAccount = ({ navigation }) => {
       setLoading(true);
       const pgId = await getPgId();
 
+      const qrCodeBase64 = await uriToBase64(qrCodeUri);
+      if (qrCodeUri && qrCodeBase64 === null) {
+        setLoading(false);
+        return;
+      }
+
       const bankData = {
         pgId,
         pgName: pgName.trim(),
@@ -71,11 +114,17 @@ const AddBankAccount = ({ navigation }) => {
         bankBranch: branch.trim() || null,
         accountNumber: accountNumber.trim(),
         upiId: upiId.trim() || null,
-        qrCode: qrCodeUri || null,
+        qrCode: qrCodeBase64 || null,
       };
 
-      await API.post("/bank-accounts", bankData);
-      
+      const res = await API.post("/bank-accounts", bankData);
+      const savedQr = res?.data?.data?.qrCode;
+      if (qrCodeUri && savedQr && savedQr.startsWith("http")) {
+        console.log("Bank account QR uploaded to:", savedQr);
+      } else if (qrCodeUri && savedQr && savedQr.startsWith("file")) {
+        Alert.alert("QR Not Uploaded", "The QR code was saved locally. Please try uploading again.");
+      }
+
       navigation.goBack();
     } catch (error) {
       console.error("Failed to save bank account:", error);

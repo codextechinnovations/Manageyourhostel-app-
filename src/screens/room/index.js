@@ -1,3 +1,4 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState, useCallback } from "react";
 import {
   View,
@@ -20,7 +21,7 @@ import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
 
 // Enable LayoutAnimation for Android
-if (Platform.OS === 'android') {
+if (Platform.OS === "android") {
   if (UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
   }
@@ -29,6 +30,9 @@ if (Platform.OS === 'android') {
 export default function RoomsScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState("Rooms");
   const [filter, setFilter] = useState("All");
+  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+  const [floorFilter, setFloorFilter] = useState("All Floors");
+  const [showFloorDropdown, setShowFloorDropdown] = useState(false);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedRoomId, setExpandedRoomId] = useState(null); // NEW: Track expanded card
@@ -79,30 +83,21 @@ export default function RoomsScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       loadRooms();
-    }, [])
+    }, []),
   );
 
   const totalRooms = rooms.length;
   const occupiedRooms = rooms.filter(
-    (r) => r.occupiedBeds == r.capacity && r.capacity !== 0
+    (r) => r.occupiedBeds == r.capacity && r.capacity !== 0,
   ).length;
-
-  const vacantRooms = rooms.filter(
-    (r) => r.occupiedBeds == 0
+  const partialRooms = rooms.filter(
+    (r) => r.occupiedBeds > 0 && r.occupiedBeds < r.capacity,
   ).length;
+  const vacantRooms = rooms.filter((r) => r.occupiedBeds == 0).length;
 
   const totalRevenue = rooms.reduce((sum, r) => {
     return sum + (r.occupiedBeds || 0) * (r.rentPerBed || r.rent_per_bed || 0);
   }, 0);
-
-  const filteredRooms = rooms.filter((room) => {
-    const occupied = room.occupiedBeds || 0;
-    const capacity = room.capacity || 0;
-    if (filter === "Vacant") return occupied == 0;
-    if (filter === "Partial") return occupied > 0 && occupied < capacity;
-    if (filter === "Occupied") return occupied == capacity;
-    return true;
-  });
 
   const getRoomStatus = (room) => {
     const occupied = room.occupiedBeds || 0;
@@ -112,16 +107,106 @@ export default function RoomsScreen({ navigation }) {
     return "Partial";
   };
 
+  const getFloorRank = (floor) => {
+    if (!floor) return 999;
+    const lower = String(floor).toLowerCase();
+    if (lower.includes("ground")) return 0;
+    const match = floor.match(/(\d+)/);
+    return match ? parseInt(match[1]) : 999;
+  };
+
+  const getRoomNumberValue = (roomNumber) => {
+    if (!roomNumber) return 0;
+    const match = String(roomNumber).match(/(\d+)/);
+    return match ? parseInt(match[1]) : roomNumber;
+  };
+
+  const floorOptions = [
+    "All Floors",
+    ...Array.from(new Set(rooms.map((r) => r.floor || "1"))).sort(
+      (a, b) => getFloorRank(a) - getFloorRank(b),
+    ),
+  ];
+
+  const filteredRooms = rooms
+    .filter((room) => {
+      const occupied = room.occupiedBeds || 0;
+      const capacity = room.capacity || 0;
+      let statusMatch = true;
+      if (filter === "Vacant") statusMatch = occupied == 0;
+      else if (filter === "Partial")
+        statusMatch = occupied > 0 && occupied < capacity;
+      else if (filter === "Occupied") statusMatch = occupied == capacity;
+
+      const floorMatch =
+        floorFilter === "All Floors" || room.floor === floorFilter;
+
+      return statusMatch && floorMatch;
+    })
+    .sort((a, b) => {
+      const floorDiff = getFloorRank(a.floor) - getFloorRank(b.floor);
+      if (floorDiff !== 0) return floorDiff;
+      const roomDiff =
+        getRoomNumberValue(a.roomNumber) - getRoomNumberValue(b.roomNumber);
+      if (typeof roomDiff === "number" && !isNaN(roomDiff)) return roomDiff;
+      return String(a.roomNumber || "").localeCompare(
+        String(b.roomNumber || ""),
+      );
+    });
+
   // NEW: Toggle expand/collapse with smooth animation
   const toggleExpand = (roomId) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setExpandedRoomId(prev => (prev === roomId ? null : roomId));
+    setExpandedRoomId((prev) => (prev === roomId ? null : roomId));
+  };
+
+  const handleDeleteRoom = (room) => {
+    const status = getRoomStatus(room);
+    if (status !== "Vacant") {
+      showAlert(
+        "Cannot Delete",
+        `This room is ${status.toLowerCase()}. Only vacant rooms can be deleted.`,
+      );
+      return;
+    }
+
+    showAlert(
+      "Delete Room",
+      `Are you sure you want to delete Room ${room.roomNumber || room.room_number}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await API.delete(`/rooms/${room._id || room.id}`);
+              showAlert("Deleted", "Room deleted successfully");
+              loadRooms();
+            } catch (e) {
+              console.log("Delete room error:", e);
+              showAlert(
+                "Error",
+                e.response?.data?.message || "Failed to delete room",
+              );
+            }
+          },
+        },
+      ],
+    );
   };
 
   if (loading) {
     return (
-      <AppLayout title="Rooms" activeTab={activeTab} onTabChange={handleTabChange} navigation={navigation}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <AppLayout
+        title="Rooms"
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        navigation={navigation}
+      >
+        <View
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
           <ActivityIndicator size="large" color="#1a1a4e" />
         </View>
       </AppLayout>
@@ -135,8 +220,17 @@ export default function RoomsScreen({ navigation }) {
       onTabChange={handleTabChange}
       navigation={navigation}
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
-
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 20 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#1a1a4e"]}
+          />
+        }
+      >
         {/* Summary Cards */}
         <View style={styles.summaryRow}>
           <View style={styles.summaryCard}>
@@ -144,11 +238,21 @@ export default function RoomsScreen({ navigation }) {
             <Text style={styles.summaryLabel}>Total</Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={[styles.summaryValue, { color: "#16A34A" }]}>{occupiedRooms}</Text>
+            <Text style={[styles.summaryValue, { color: "#16A34A" }]}>
+              {occupiedRooms}
+            </Text>
             <Text style={styles.summaryLabel}>Occupied</Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={[styles.summaryValue, { color: "#F97316" }]}>{vacantRooms}</Text>
+            <Text style={[styles.summaryValue, { color: "#3B82F6" }]}>
+              {partialRooms}
+            </Text>
+            <Text style={styles.summaryLabel}>Partial</Text>
+          </View>
+          <View style={styles.summaryCard}>
+            <Text style={[styles.summaryValue, { color: "#F97316" }]}>
+              {vacantRooms}
+            </Text>
             <Text style={styles.summaryLabel}>Vacant</Text>
           </View>
         </View>
@@ -156,28 +260,129 @@ export default function RoomsScreen({ navigation }) {
         {/* Revenue */}
         <LinearGradient colors={PRIMARY_GRADIENT} style={styles.revenueCard}>
           <Text style={styles.revenueLabel}>Monthly Revenue</Text>
-          <Text style={styles.revenueAmount}>₹{totalRevenue.toLocaleString()}</Text>
-          <Text style={styles.revenueSub}>From {occupiedRooms} fully occupied rooms</Text>
+          <Text style={styles.revenueAmount}>
+            ₹{totalRevenue.toLocaleString()}
+          </Text>
+          <Text style={styles.revenueSub}>
+            From {occupiedRooms} fully occupied rooms
+          </Text>
         </LinearGradient>
 
         {/* Filters */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {filters.map((item) => {
-            const isActive = filter === item;
-            return (
-              <TouchableOpacity
-                key={item}
-                onPress={() => setFilter(item)}
-                style={[styles.filterTab, isActive && styles.activeFilter]}
-              >
-                <Text style={[styles.filterText, isActive && { color: "#fff" }]}>{item}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        <View style={styles.filtersRow}>
+          {/* Status Dropdown */}
+          <View style={styles.dropdownWrapper}>
+            <Text style={styles.dropdownLabel}>Room Status</Text>
+            <TouchableOpacity
+              style={styles.dropdownTrigger}
+              onPress={() => {
+                setShowStatusDropdown(!showStatusDropdown);
+                setShowFloorDropdown(false);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.dropdownTriggerText}>{filter}</Text>
+              <Ionicons
+                name={showStatusDropdown ? "chevron-up" : "chevron-down"}
+                size={18}
+                color="#1a1a4e"
+              />
+            </TouchableOpacity>
+
+            {showStatusDropdown && (
+              <View style={styles.dropdownList}>
+                <ScrollView
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator={false}
+                  style={{ maxHeight: 200 }}
+                >
+                  {filters.map((item) => (
+                    <TouchableOpacity
+                      key={item}
+                      style={[
+                        styles.dropdownItem,
+                        filter === item && styles.dropdownItemActive,
+                      ]}
+                      onPress={() => {
+                        setFilter(item);
+                        setShowStatusDropdown(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownItemText,
+                          filter === item && styles.dropdownItemTextActive,
+                        ]}
+                      >
+                        {item}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+          </View>
+
+          {/* Floor Filter Dropdown */}
+          <View style={styles.dropdownWrapper}>
+            <Text style={styles.dropdownLabel}>Choose Floor</Text>
+            <TouchableOpacity
+              style={styles.dropdownTrigger}
+              onPress={() => {
+                setShowFloorDropdown(!showFloorDropdown);
+                setShowStatusDropdown(false);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.dropdownTriggerText}>{floorFilter}</Text>
+              <Ionicons
+                name={showFloorDropdown ? "chevron-up" : "chevron-down"}
+                size={18}
+                color="#1a1a4e"
+              />
+            </TouchableOpacity>
+
+            {showFloorDropdown && (
+              <View style={styles.dropdownList}>
+                <ScrollView
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator={false}
+                  style={{ maxHeight: 200 }}
+                >
+                  {floorOptions.map((floor) => (
+                    <TouchableOpacity
+                      key={floor}
+                      style={[
+                        styles.dropdownItem,
+                        floorFilter === floor && styles.dropdownItemActive,
+                      ]}
+                      onPress={() => {
+                        setFloorFilter(floor);
+                        setShowFloorDropdown(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownItemText,
+                          floorFilter === floor &&
+                            styles.dropdownItemTextActive,
+                        ]}
+                      >
+                        {floor}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+          </View>
+        </View>
 
         {/* Add Room */}
-        <TouchableOpacity onPress={() => navigation.navigate("AddRoom")} style={styles.addBtn}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate("AddRoom")}
+          style={styles.addBtn}
+        >
           <Ionicons name="add" size={18} color="#fff" />
           <Text style={styles.addText}> Add New Room</Text>
         </TouchableOpacity>
@@ -189,41 +394,68 @@ export default function RoomsScreen({ navigation }) {
           const status = getRoomStatus(room);
           const occupied = room.occupiedBeds || 0;
           const capacity = room.capacity || 0;
-          const progress = capacity > 0 ? ((occupied / capacity) * 100) + "%" : "0%";
+          const progress =
+            capacity > 0 ? (occupied / capacity) * 100 + "%" : "0%";
           const isExpanded = expandedRoomId === room._id;
 
           // Dynamic colors based on status
-          const progressColor = status === "Occupied" ? "#16A34A" : status === "Partial" ? "#3B82F6" : "#F59E0B";
+          const progressColor =
+            status === "Occupied"
+              ? "#16A34A"
+              : status === "Partial"
+                ? "#3B82F6"
+                : "#F59E0B";
 
           return (
             <View key={room._id} style={styles.cardWrapper}>
               {/* Main Touchable Area to Expand/Collapse */}
               <TouchableOpacity
                 onPress={() => toggleExpand(room._id)}
+                onLongPress={() => handleDeleteRoom(room)}
                 activeOpacity={0.9}
                 style={styles.card}
               >
                 <View style={styles.cardHeader}>
                   <View>
-                    <Text style={styles.roomName}>Room {room.roomNumber || room.room_number}</Text>
-                    <Text style={styles.roomSub}>{room.type} • {capacity} Beds</Text>
+                    <Text style={styles.roomName}>
+                      Room {room.roomNumber || room.room_number}
+                    </Text>
+                    <Text style={styles.roomSub}>
+                      {room.type} • {capacity} Beds
+                    </Text>
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
                     <View
                       style={[
                         styles.statusBadge,
-                        status === "Vacant" ? styles.vacant : status === "Partial" ? styles.partial : styles.occupied,
+                        status === "Vacant"
+                          ? styles.vacant
+                          : status === "Partial"
+                            ? styles.partial
+                            : styles.occupied,
                       ]}
                     >
-                      <Text style={[
-                        styles.badgeText,
-                        status === "Vacant" ? { color: "#92400E" } : status === "Partial" ? { color: "#1E40AF" } : { color: "#166534" }
-                      ]}>
-                        {status}
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          status === "Vacant"
+                            ? { color: "#92400E" }
+                            : status === "Partial"
+                              ? { color: "#1E40AF" }
+                              : { color: "#166534" },
+                        ]}
+                      >
+                        {status.toUpperCase()}
                       </Text>
                     </View>
-                    
+
                     {/* Expand/Collapse Arrow */}
                     <Ionicons
                       name={isExpanded ? "chevron-up" : "chevron-down"}
@@ -236,14 +468,20 @@ export default function RoomsScreen({ navigation }) {
                 {/* Collapsed View Quick Info */}
                 {!isExpanded && (
                   <View style={styles.quickInfoRow}>
-                    <View style={styles.quickInfoItem}>
-                      <Ionicons name="people-outline" size={16} color="#6B7280" />
-                      <Text style={styles.quickInfoText}>{occupied}/{capacity} Occupied</Text>
+                    <View style={styles.bedsRowCompact}>
+                      {Array.from({ length: capacity }).map((_, index) => (
+                        <Ionicons
+                          key={index}
+                          name="bed"
+                          size={14}
+                          color={index < occupied ? "#16A34A" : "#EF4444"}
+                          style={{ marginRight: 2 }}
+                        />
+                      ))}
                     </View>
-                    <View style={styles.quickInfoItem}>
-                      <Ionicons name="cash-outline" size={16} color="#6B7280" />
-                      <Text style={styles.quickInfoText}>₹{room.rentPerBed || room.rent_per_bed}/bed</Text>
-                    </View>
+                    <Text style={styles.quickInfoText}>
+                      {occupied}/{capacity}
+                    </Text>
                   </View>
                 )}
 
@@ -251,19 +489,35 @@ export default function RoomsScreen({ navigation }) {
                 {isExpanded && (
                   <View style={styles.expandedContent}>
                     <Text style={styles.occupancyLabel}>Bed Occupancy</Text>
-                    <View style={styles.progressBar}>
-                      <View style={[styles.progressFill, { width: progress, backgroundColor: progressColor }]} />
+                    <View style={styles.bedsRow}>
+                      {Array.from({ length: capacity }).map((_, index) => (
+                        <Ionicons
+                          key={index}
+                          name="bed"
+                          size={18}
+                          color={index < occupied ? "#16A34A" : "#EF4444"}
+                          style={{ marginRight: 4 }}
+                        />
+                      ))}
                     </View>
-                    <Text style={styles.occupancyCount}>{occupied} out of {capacity} beds filled</Text>
+                    <Text style={styles.occupancyCount}>
+                      {occupied} out of {capacity} beds filled
+                    </Text>
 
                     <View style={styles.detailsRow}>
                       <View style={styles.detailItem}>
                         <View style={styles.detailIconBg}>
-                          <Ionicons name="cash-outline" size={18} color="#7C3AED" />
+                          <Ionicons
+                            name="cash-outline"
+                            size={18}
+                            color="#7C3AED"
+                          />
                         </View>
                         <View>
                           <Text style={styles.detailLabel}>Rent Per Bed</Text>
-                          <Text style={styles.detailValue}>₹{room.rentPerBed || room.rent_per_bed}</Text>
+                          <Text style={styles.detailValue}>
+                            ₹{room.rentPerBed || room.rent_per_bed}
+                          </Text>
                         </View>
                       </View>
                     </View>
@@ -276,16 +530,34 @@ export default function RoomsScreen({ navigation }) {
                         navigation.navigate("RoomDetail", { id: room._id });
                       }}
                     >
-                      <Text style={styles.viewDetailsText}>View Full Details</Text>
+                      <Text style={styles.viewDetailsText}>
+                        View Full Details
+                      </Text>
                       <Ionicons name="arrow-forward" size={16} color="#fff" />
                     </TouchableOpacity>
+
+                    {status === "Vacant" && (
+                      <TouchableOpacity
+                        style={styles.deleteRoomBtn}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleDeleteRoom(room);
+                        }}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={16}
+                          color="#EF4444"
+                        />
+                        <Text style={styles.deleteRoomText}>Delete Room</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
               </TouchableOpacity>
             </View>
           );
         })}
-
       </ScrollView>
     </AppLayout>
   );
@@ -294,13 +566,14 @@ export default function RoomsScreen({ navigation }) {
 const styles = StyleSheet.create({
   summaryRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: 8,
     marginBottom: 16,
   },
   summaryCard: {
+    flex: 1,
     backgroundColor: "#fff",
-    width: "30%",
-    padding: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
     borderRadius: 14,
     alignItems: "center",
     shadowColor: "#000",
@@ -309,9 +582,9 @@ const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 2,
   },
-  summaryValue: { fontSize: 20, fontWeight: "800" },
-  summaryLabel: { fontSize: 12, color: "#6B7280", marginTop: 2 },
-  
+  summaryValue: { fontSize: 18, fontWeight: "800" },
+  summaryLabel: { fontSize: 11, color: "#6B7280", marginTop: 2 },
+
   revenueCard: {
     borderRadius: 18,
     padding: 20,
@@ -323,19 +596,13 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   revenueLabel: { color: "#E0E7FF", fontSize: 12, fontWeight: "500" },
-  revenueAmount: { color: "#fff", fontSize: 24, fontWeight: "800", marginVertical: 4 },
-  revenueSub: { color: "#C7D2FE", fontSize: 12 },
-
-  filterTab: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: "#F3F4F6",
-    marginRight: 10,
-    marginVertical: 12,
+  revenueAmount: {
+    color: "#fff",
+    fontSize: 24,
+    fontWeight: "800",
+    marginVertical: 4,
   },
-  activeFilter: { backgroundColor: "#1a1a4e" },
-  filterText: { fontSize: 13, color: "#6B7280", fontWeight: "500" },
+  revenueSub: { color: "#C7D2FE", fontSize: 12 },
 
   addBtn: {
     backgroundColor: "#1a1a4e",
@@ -374,7 +641,7 @@ const styles = StyleSheet.create({
   },
   roomName: { fontWeight: "700", fontSize: 16 },
   roomSub: { fontSize: 12, color: "#6B7280", marginTop: 2 },
-  
+
   statusBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -388,16 +655,17 @@ const styles = StyleSheet.create({
   // Collapsed State Quick Info
   quickInfoRow: {
     flexDirection: "row",
+    alignItems: "center",
     marginTop: 14,
     paddingTop: 14,
     borderTopWidth: 1,
     borderTopColor: "#F3F4F6",
-    gap: 20,
+    gap: 10,
   },
-  quickInfoItem: {
+  bedsRowCompact: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+    flexWrap: "wrap",
+    flex: 1,
   },
   quickInfoText: {
     fontSize: 13,
@@ -418,15 +686,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 6,
   },
-  progressBar: {
-    height: 8,
-    backgroundColor: "#E5E7EB",
-    borderRadius: 8,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 8,
+  bedsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: 4,
   },
   occupancyCount: {
     fontSize: 12,
@@ -438,10 +701,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginTop: 18,
   },
-  detailItem: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: 10 
+  detailItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
   detailIconBg: {
     backgroundColor: "#F5F3FF",
@@ -466,5 +729,87 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "700",
     fontSize: 14,
+  },
+  deleteRoomBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 12,
+    backgroundColor: "#FEF2F2",
+  },
+  deleteRoomText: {
+    color: "#EF4444",
+    fontWeight: "600",
+    marginLeft: 6,
+    fontSize: 13,
+  },
+
+  // Filter Dropdowns
+  filtersRow: {
+    flexDirection: "row",
+    marginTop: 12,
+    marginBottom: 2,
+    gap: 12,
+  },
+  dropdownWrapper: {
+    flex: 1,
+    position: "relative",
+  },
+  dropdownLabel: {
+    fontSize: 12,
+    color: "#6B7280",
+    fontWeight: "600",
+    marginBottom: 6,
+    marginLeft: 4,
+  },
+  dropdownTrigger: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  dropdownTriggerText: {
+    fontSize: 14,
+    color: "#111827",
+    fontWeight: "600",
+  },
+  dropdownList: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    marginTop: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  dropdownItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+  },
+  dropdownItemActive: {
+    backgroundColor: "#F5F3FF",
+  },
+  dropdownItemText: {
+    fontSize: 14,
+    color: "#374151",
+    fontWeight: "500",
+  },
+  dropdownItemTextActive: {
+    color: "#1a1a4e",
+    fontWeight: "700",
   },
 });

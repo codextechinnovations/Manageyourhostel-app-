@@ -30,6 +30,13 @@ import { PRIMARY_GRADIENT } from "../helper/color";
 import { fonts } from "../helper/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getSubscriptionStatus } from "../services/subscriptionApi";
+import {
+  isBiometricAvailable,
+  isBiometricEnabled,
+  setBiometricEnabled,
+  authenticateWithBiometric,
+} from "../services/biometricAuth";
+import { registerForPushNotificationsAsync } from "../utils/notifications";
 
 const { width } = Dimensions.get("window");
 
@@ -53,16 +60,33 @@ function WaveBottom() {
   );
 }
 
-function InputField({ icon, placeholder, value, onChangeText, keyboardType, secureTextEntry, autoCapitalize, rightIcon, onRightPress }) {
+function InputField({
+  icon,
+  placeholder,
+  value,
+  onChangeText,
+  keyboardType,
+  secureTextEntry,
+  autoCapitalize,
+  rightIcon,
+  onRightPress,
+}) {
   const focusAnim = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    borderColor: withSpring(focusAnim.value ? "#667eea" : "#e5e7eb", { damping: 15 }),
+    borderColor: withSpring(focusAnim.value ? "#667eea" : "#e5e7eb", {
+      damping: 15,
+    }),
   }));
 
   return (
     <Animated.View style={[styles.inputWrapper, animatedStyle]}>
-      <Ionicons name={icon} size={18} color="#94a3b8" style={styles.inputIcon} />
+      <Ionicons
+        name={icon}
+        size={18}
+        color="#94a3b8"
+        style={styles.inputIcon}
+      />
       <TextInput
         placeholder={placeholder}
         placeholderTextColor="#94a3b8"
@@ -72,8 +96,12 @@ function InputField({ icon, placeholder, value, onChangeText, keyboardType, secu
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
         autoCapitalize={autoCapitalize}
-        onFocus={() => { focusAnim.value = 1; }}
-        onBlur={() => { focusAnim.value = 0; }}
+        onFocus={() => {
+          focusAnim.value = 1;
+        }}
+        onBlur={() => {
+          focusAnim.value = 0;
+        }}
       />
       {rightIcon && (
         <TouchableOpacity onPress={onRightPress} style={styles.inputRightBtn}>
@@ -95,7 +123,7 @@ export default function LoginScreen({ navigation }) {
 
   const handleWhatsapp = async () => {
     const message = encodeURIComponent(
-      "Hi, I forgot my ManageYourPG password. Please help me reset it."
+      "Hi, I forgot my ManageYourPG password. Please help me reset it.",
     );
     const url = `https://wa.me/919741821179?text=${message}`;
     try {
@@ -154,7 +182,7 @@ export default function LoginScreen({ navigation }) {
 
       await AsyncStorage.setItem("owner", JSON.stringify(owner));
 
-      const minimalPgs = pgs.map(pg => ({
+      const minimalPgs = pgs.map((pg) => ({
         _id: pg._id,
         name: pg.name,
         address: pg.address,
@@ -183,7 +211,9 @@ export default function LoginScreen({ navigation }) {
         }
       } catch (subError) {
         if (subError?.subscriptionHandled) {
-          navigation.replace("PlanExpired", { subscription: subError.subscription });
+          navigation.replace("PlanExpired", {
+            subscription: subError.subscription,
+          });
           return;
         }
         if (subError?.response?.data?.code === "SUBSCRIPTION_REQUIRED") {
@@ -200,6 +230,52 @@ export default function LoginScreen({ navigation }) {
         text1: "Login Successful",
         text2: `Welcome ${owner.name}`,
       });
+
+      // Register push token now that owner data is available
+      try {
+        await registerForPushNotificationsAsync();
+      } catch (e) {
+        console.log("Push token registration after login failed:", e);
+      }
+
+      // Prompt to enable biometric unlock if available and not set yet
+      try {
+        const supported = await isBiometricAvailable();
+        const alreadyEnabled = await isBiometricEnabled();
+        if (supported && !alreadyEnabled) {
+          Alert.alert(
+            "Enable Fingerprint Unlock?",
+            "Use your fingerprint to unlock the app next time.",
+            [
+              {
+                text: "Not Now",
+                style: "cancel",
+                onPress: () => navigation.replace("Dashboard"),
+              },
+              {
+                text: "Enable",
+                onPress: async () => {
+                  const auth = await authenticateWithBiometric(
+                    "Confirm your fingerprint",
+                  );
+                  if (auth.success) {
+                    await setBiometricEnabled(true);
+                    Toast.show({
+                      type: "success",
+                      text1: "Fingerprint unlock enabled",
+                    });
+                  }
+                  navigation.replace("Dashboard");
+                },
+              },
+            ],
+            { cancelable: false },
+          );
+          return;
+        }
+      } catch (bioErr) {
+        console.log("Biometric prompt error:", bioErr);
+      }
 
       navigation.replace("Dashboard");
     } catch (error) {
@@ -251,7 +327,9 @@ export default function LoginScreen({ navigation }) {
                   <Ionicons name="business-outline" size={28} color="#fff" />
                 </View>
                 <Text style={styles.title}>Welcome Back</Text>
-                <Text style={styles.subtitle}>Sign in to manage your property</Text>
+                <Text style={styles.subtitle}>
+                  Sign in to manage your property
+                </Text>
 
                 <InputField
                   icon="call-outline"
@@ -293,7 +371,9 @@ export default function LoginScreen({ navigation }) {
 
                 <View style={styles.footer}>
                   <Text style={styles.footerText}>Don't have an account? </Text>
-                  <TouchableOpacity onPress={() => navigation.navigate("Signup")}>
+                  <TouchableOpacity
+                    onPress={() => navigation.navigate("Signup")}
+                  >
                     <Text style={styles.footerLink}>Sign Up</Text>
                   </TouchableOpacity>
                 </View>
@@ -326,7 +406,9 @@ export default function LoginScreen({ navigation }) {
               style={styles.whatsappBtn}
             >
               <Ionicons name="logo-whatsapp" size={20} color="#fff" />
-              <Text style={styles.whatsappBtnText}>Contact Admin on WhatsApp</Text>
+              <Text style={styles.whatsappBtnText}>
+                Contact Admin on WhatsApp
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -358,7 +440,7 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     elevation: 12,
   },
-   logoWrapper: {
+  logoWrapper: {
     width: 56,
     height: 56,
     borderRadius: 16,

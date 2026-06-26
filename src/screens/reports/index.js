@@ -16,15 +16,39 @@ import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
 import { getPgId } from "../../helper/pgHelper";
 import { safeParse } from "../../helper/safeParse";
+import { showAlert } from "../../services/alertService";
+import { getPgLogoBase64, getLogoHtml } from "../../helper/logoHelper";
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 // ─── Shared HTML helpers ────────────────────────────────────────────────────
 
-const buildPageHtml = ({ pgName, reportTitle, reportSubtitle, reportPeriod, statsCards, tableHtml, footerNote }) => `
+const buildPageHtml = ({
+  pgName,
+  pgPhone,
+  pgEmail,
+  pgAddress,
+  logoHtml,
+  reportTitle,
+  reportSubtitle,
+  reportPeriod,
+  statsCards,
+  tableHtml,
+  footerNote,
+}) => `
 <html>
 <head>
   <meta charset="UTF-8" />
@@ -46,8 +70,9 @@ const buildPageHtml = ({ pgName, reportTitle, reportSubtitle, reportPeriod, stat
       padding: 22px 32px 16px;
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
     }
+    .header-left { display: flex; align-items: center; gap: 12px; }
     .header-brand { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
     .header-brand span { color: #f59e0b; }
     .header-tagline { font-size: 10px; color: #a5b4fc; margin-top: 3px; }
@@ -219,14 +244,19 @@ const buildPageHtml = ({ pgName, reportTitle, reportSubtitle, reportPeriod, stat
 
   <!-- HEADER -->
   <div class="header">
-    <div>
-      <div class="header-brand">get<span>your</span>stay</div>
-      <div class="header-tagline">by Codex Tech Innovations &amp; Consultants LLP</div>
-      <div class="header-tagline" style="margin-top:6px;">www.getyourstay.in &nbsp;|&nbsp; support@getyourstay.in</div>
+    <div class="header-left">
+      ${logoHtml}
+      <div>
+        <div class="header-brand">${pgName || "My PG"}</div>
+        <div class="header-tagline">by Codex Tech Innovations &amp; Consultants LLP</div>
+        <div class="header-tagline" style="margin-top:6px;">www.getyourstay.in</div>
+      </div>
     </div>
     <div class="header-contact">
       <div><strong style="color:#fff;">${pgName || "My PG"}</strong></div>
-      <div>Bangalore, Karnataka</div>
+      ${pgAddress ? `<div>${pgAddress}</div>` : ""}
+      ${pgPhone ? `<div>Ph: ${pgPhone}</div>` : ""}
+      ${pgEmail ? `<div>Email: ${pgEmail}</div>` : ""}
     </div>
   </div>
 
@@ -267,10 +297,12 @@ const statCard = (value, label, colorClass = "") => `
 
 const badge = (status) => {
   const s = (status || "active").toLowerCase();
-  if (s === "active")   return `<span class="badge badge-active">ACTIVE</span>`;
-  if (s === "inactive") return `<span class="badge badge-inactive">INACTIVE</span>`;
-  if (s === "paid")     return `<span class="badge badge-paid">PAID</span>`;
-  if (s === "pending")  return `<span class="badge badge-pending">PENDING</span>`;
+  if (s === "active") return `<span class="badge badge-active">ACTIVE</span>`;
+  if (s === "inactive")
+    return `<span class="badge badge-inactive">INACTIVE</span>`;
+  if (s === "paid") return `<span class="badge badge-paid">PAID</span>`;
+  if (s === "pending")
+    return `<span class="badge badge-pending">PENDING</span>`;
   return `<span class="badge">${status.toUpperCase()}</span>`;
 };
 
@@ -283,15 +315,33 @@ export default function ReportsScreen({ navigation }) {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [pgName, setPgName] = useState("");
+  const [pgPhone, setPgPhone] = useState("");
+  const [pgEmail, setPgEmail] = useState("");
+  const [pgAddress, setPgAddress] = useState("");
+  const [logoHtml, setLogoHtml] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const loadPG = async () => {
-      const storedName = await AsyncStorage.getItem("pgs");
-      if (storedName) {
-        const pgs = safeParse(storedName, []);
-        setPgName(pgs[0]?.name || "My PG");
+      const pgId = await getPgId();
+      try {
+        const res = await API.get(`/pg/${pgId}`);
+        const pg = res?.data?.data || res?.data || {};
+        setPgName(pg.name || "My PG");
+        setPgPhone(pg.phone || "");
+        setPgEmail(pg.email || "");
+        setPgAddress(pg.address || "");
+      } catch (e) {
+        const storedName = await AsyncStorage.getItem("pgs");
+        if (storedName) {
+          const pgs = safeParse(storedName, []);
+          const pg = pgs.find((p) => p._id === pgId) || pgs[0] || {};
+          setPgName(pg.name || "My PG");
+          setPgAddress(pg.address || "");
+        }
       }
+      const logoBase64 = await getPgLogoBase64(pgId);
+      setLogoHtml(getLogoHtml(logoBase64, 44));
     };
     loadPG();
   }, []);
@@ -300,9 +350,13 @@ export default function ReportsScreen({ navigation }) {
     if (!date) return "-";
     try {
       return new Date(date).toLocaleDateString("en-IN", {
-        day: "2-digit", month: "short", year: "numeric",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
       });
-    } catch { return date; }
+    } catch {
+      return date;
+    }
   };
 
   const generateReport = async (type) => {
@@ -319,12 +373,20 @@ export default function ReportsScreen({ navigation }) {
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const tenants = Array.isArray(data) ? data : [];
 
-        const active   = tenants.filter((t) => (t.status || "active").toLowerCase() === "active").length;
+        const active = tenants.filter(
+          (t) => (t.status || "active").toLowerCase() === "active",
+        ).length;
         const inactive = tenants.length - active;
-        const rooms    = [...new Set(tenants.map((t) => t.roomNumber || t.room_number).filter(Boolean))].length;
+        const rooms = [
+          ...new Set(
+            tenants.map((t) => t.roomNumber || t.room_number).filter(Boolean),
+          ),
+        ].length;
 
         const rows = tenants.length
-          ? tenants.map((t, i) => `
+          ? tenants
+              .map(
+                (t, i) => `
               <tr>
                 <td class="row-index">${i + 1}</td>
                 <td>
@@ -333,12 +395,20 @@ export default function ReportsScreen({ navigation }) {
                 </td>
                 <td>${t.phone || "-"}</td>
                 <td>${t.roomNumber || t.room_number || "-"}</td>
+                <td>${formatDate(t.joiningDate || t.checkInDate)}</td>
+                <td>${formatDate(t.checkoutDate)}</td>
                 <td>${badge(t.status || t.tenantStatus || "active")}</td>
-              </tr>`).join("")
-          : emptyRow(5);
+              </tr>`,
+              )
+              .join("")
+          : emptyRow(7);
 
         html = buildPageHtml({
           pgName,
+          pgPhone,
+          pgEmail,
+          pgAddress,
+          logoHtml,
           reportTitle: "Tenants Report",
           reportSubtitle: "Tenant Occupancy Report",
           reportPeriod: `${monthName} ${selectedYear}`,
@@ -356,6 +426,8 @@ export default function ReportsScreen({ navigation }) {
                     <th>Tenant Name</th>
                     <th>Phone Number</th>
                     <th>Room</th>
+                    <th>Check-In Date</th>
+                    <th>Check-Out Date</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -368,28 +440,41 @@ export default function ReportsScreen({ navigation }) {
 
       // ── PAYMENTS ───────────────────────────────────────────────────────────
       else if (type === "Payments") {
-        const res = await API.get(`/payments?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`);
+        const res = await API.get(
+          `/payments?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`,
+        );
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const payments = Array.isArray(data) ? data : [];
 
         const total = payments.reduce((s, p) => s + (p.amount || 0), 0);
-        const paid    = payments.filter((p) => (p.status || "paid").toLowerCase() === "paid").length;
+        const paid = payments.filter(
+          (p) => (p.status || "paid").toLowerCase() === "paid",
+        ).length;
         const pending = payments.length - paid;
 
         const rows = payments.length
-          ? payments.map((p, i) => `
+          ? payments
+              .map(
+                (p, i) => `
               <tr>
                 <td class="row-index">${i + 1}</td>
                 <td><strong>${p.name || p.tenantName || "-"}</strong></td>
                 <td>₹${(p.amount || 0).toLocaleString("en-IN")}</td>
                 <td>${p.month || "-"}/${p.year || "-"}</td>
                 <td>${formatDate(p.paymentDate || p.payment_date)}</td>
+                <td>${p.mode || "Cash"}</td>
                 <td>${badge(p.status || "paid")}</td>
-              </tr>`).join("")
-          : emptyRow(6);
+              </tr>`,
+              )
+              .join("")
+          : emptyRow(7);
 
         html = buildPageHtml({
           pgName,
+          pgPhone,
+          pgEmail,
+          pgAddress,
+          logoHtml,
           reportTitle: "Payments Report",
           reportSubtitle: `${monthName} ${selectedYear}`,
           reportPeriod: `${monthName} ${selectedYear}`,
@@ -407,7 +492,8 @@ export default function ReportsScreen({ navigation }) {
                     <th>Tenant</th>
                     <th>Amount</th>
                     <th>Month / Year</th>
-                    <th>Payment Date</th>
+                    <th>Paid On</th>
+                    <th>Mode</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -420,26 +506,38 @@ export default function ReportsScreen({ navigation }) {
 
       // ── EXPENSES ───────────────────────────────────────────────────────────
       else if (type === "Expenses") {
-        const res = await API.get(`/expenses?pgId=${pgId}&month=${selectedMonth}`);
+        const res = await API.get(
+          `/expenses?pgId=${pgId}&month=${selectedMonth}`,
+        );
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const expenses = Array.isArray(data) ? data : [];
 
         const total = expenses.reduce((s, e) => s + (e.amount || 0), 0);
-        const categories = [...new Set(expenses.map((e) => e.category).filter(Boolean))].length;
+        const categories = [
+          ...new Set(expenses.map((e) => e.category).filter(Boolean)),
+        ].length;
 
         const rows = expenses.length
-          ? expenses.map((e, i) => `
+          ? expenses
+              .map(
+                (e, i) => `
               <tr>
                 <td class="row-index">${i + 1}</td>
                 <td><strong>${e.title || e.expenseTitle || "-"}</strong></td>
                 <td>₹${(e.amount || 0).toLocaleString("en-IN")}</td>
                 <td>${e.category || "-"}</td>
                 <td>${formatDate(e.expenseDate || e.expense_date)}</td>
-              </tr>`).join("")
+              </tr>`,
+              )
+              .join("")
           : emptyRow(5);
 
         html = buildPageHtml({
           pgName,
+          pgPhone,
+          pgEmail,
+          pgAddress,
+          logoHtml,
           reportTitle: "Expenses Report",
           reportSubtitle: `${monthName} ${selectedYear}`,
           reportPeriod: `${monthName} ${selectedYear}`,
@@ -472,12 +570,17 @@ export default function ReportsScreen({ navigation }) {
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const rooms = Array.isArray(data) ? data : [];
 
-        const totalBeds    = rooms.reduce((s, r) => s + (r.capacity || 0), 0);
-        const occupiedBeds = rooms.reduce((s, r) => s + (r.occupiedBeds || r.occupied_beds || 0), 0);
-        const vacant       = totalBeds - occupiedBeds;
+        const totalBeds = rooms.reduce((s, r) => s + (r.capacity || 0), 0);
+        const occupiedBeds = rooms.reduce(
+          (s, r) => s + (r.occupiedBeds || r.occupied_beds || 0),
+          0,
+        );
+        const vacant = totalBeds - occupiedBeds;
 
         const rows = rooms.length
-          ? rooms.map((r, i) => `
+          ? rooms
+              .map(
+                (r, i) => `
               <tr>
                 <td class="row-index">${i + 1}</td>
                 <td><strong>${r.roomNumber || r.room_number || "-"}</strong></td>
@@ -486,11 +589,17 @@ export default function ReportsScreen({ navigation }) {
                 <td>${r.occupiedBeds || r.occupied_beds || 0}</td>
                 <td>${(r.capacity || 0) - (r.occupiedBeds || r.occupied_beds || 0)}</td>
                 <td>₹${(r.rentPerBed || r.rent_per_bed || 0).toLocaleString("en-IN")}</td>
-              </tr>`).join("")
+              </tr>`,
+              )
+              .join("")
           : emptyRow(7);
 
         html = buildPageHtml({
           pgName,
+          pgPhone,
+          pgEmail,
+          pgAddress,
+          logoHtml,
           reportTitle: "Rooms Report",
           reportSubtitle: "Room Occupancy Overview",
           reportPeriod: `${monthName} ${selectedYear}`,
@@ -523,7 +632,9 @@ export default function ReportsScreen({ navigation }) {
       // ── PROFIT ─────────────────────────────────────────────────────────────
       else if (type === "Profit") {
         const [pRes, eRes] = await Promise.all([
-          API.get(`/payments?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`),
+          API.get(
+            `/payments?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`,
+          ),
           API.get(`/expenses?pgId=${pgId}&month=${selectedMonth}`),
         ]);
 
@@ -532,23 +643,35 @@ export default function ReportsScreen({ navigation }) {
         const payments = Array.isArray(pData) ? pData : [];
         const expenses = Array.isArray(eData) ? eData : [];
 
-        const revenue  = payments.reduce((s, p) => s + (p.amount || 0), 0);
+        const revenue = payments.reduce((s, p) => s + (p.amount || 0), 0);
         const expTotal = expenses.reduce((s, e) => s + (e.amount || 0), 0);
-        const profit   = revenue - expTotal;
+        const profit = revenue - expTotal;
         const isProfit = profit >= 0;
 
         html = buildPageHtml({
           pgName,
+          pgPhone,
+          pgEmail,
+          pgAddress,
+          logoHtml,
           reportTitle: "Profit Report",
           reportSubtitle: `Financial Summary • ${monthName} ${selectedYear}`,
           reportPeriod: `${monthName} ${selectedYear}`,
           statsCards:
-            statCard(`₹${revenue.toLocaleString("en-IN")}`,  "Total Revenue",  "green") +
-            statCard(`₹${expTotal.toLocaleString("en-IN")}`, "Total Expenses", "red") +
+            statCard(
+              `₹${revenue.toLocaleString("en-IN")}`,
+              "Total Revenue",
+              "green",
+            ) +
+            statCard(
+              `₹${expTotal.toLocaleString("en-IN")}`,
+              "Total Expenses",
+              "red",
+            ) +
             statCard(
               `₹${Math.abs(profit).toLocaleString("en-IN")}`,
               isProfit ? "Net Profit" : "Net Loss",
-              isProfit ? "green" : "red"
+              isProfit ? "green" : "red",
             ),
           tableHtml: `
             <div class="table-wrap">
@@ -579,13 +702,119 @@ export default function ReportsScreen({ navigation }) {
         });
       }
 
-      if (!html) { setLoading(false); return; }
+      // ── SECURITY DEPOSIT ───────────────────────────────────────────────────
+      else if (type === "Security Deposit") {
+        const [tRes, pRes] = await Promise.all([
+          API.get(`/tenants?pgId=${pgId}`),
+          API.get(`/payments?pgId=${pgId}&type=deposit`),
+        ]);
+        const tData = tRes?.data?.data ?? tRes?.data ?? tRes ?? [];
+        const tenants = Array.isArray(tData) ? tData : [];
+        const pData = pRes?.data?.data ?? pRes?.data ?? pRes ?? [];
+        const depositPayments = Array.isArray(pData) ? pData : [];
+
+        const depositDateMap = {};
+        depositPayments.forEach((p) => {
+          const tid = p.tenant_id || p.tenantId;
+          if (tid) {
+            depositDateMap[tid.toString()] =
+              p.paymentDate || p.payment_date || p.createdAt || p.created_at;
+          }
+        });
+
+        const rows = tenants.length
+          ? tenants
+              .map(
+                (t, i) => `
+              <tr>
+                <td class="row-index">${i + 1}</td>
+                <td><strong>${t.name || t.tenantName || "-"}</strong></td>
+                <td>${t.phone || "-"}</td>
+                <td>${t.roomNumber || t.room_number || "-"}</td>
+                <td>₹${(t.securityDeposit || t.deposit || t.advanceAmount || 0).toLocaleString("en-IN")}</td>
+                <td>${formatDate(depositDateMap[(t._id || t.id)?.toString()])}</td>
+                <td>${badge(t.status || t.tenantStatus || "active")}</td>
+              </tr>`,
+              )
+              .join("")
+          : emptyRow(7);
+
+        const totalDeposits = tenants.reduce(
+          (s, t) =>
+            s + (t.securityDeposit || t.deposit || t.advanceAmount || 0),
+          0,
+        );
+        const activeDeposits = tenants
+          .filter((t) => (t.status || "active").toLowerCase() === "active")
+          .reduce(
+            (s, t) =>
+              s + (t.securityDeposit || t.deposit || t.advanceAmount || 0),
+            0,
+          );
+        const vacatedDeposits = tenants
+          .filter((t) => (t.status || "").toLowerCase() === "moved_out")
+          .reduce(
+            (s, t) =>
+              s + (t.securityDeposit || t.deposit || t.advanceAmount || 0),
+            0,
+          );
+
+        html = buildPageHtml({
+          pgName,
+          pgPhone,
+          pgEmail,
+          pgAddress,
+          logoHtml,
+          reportTitle: "Security Deposit Report",
+          reportSubtitle: "Tenant Deposit Summary",
+          reportPeriod: `${monthName} ${selectedYear}`,
+          statsCards:
+            statCard(tenants.length, "Total Tenants") +
+            statCard(
+              `₹${totalDeposits.toLocaleString("en-IN")}`,
+              "Total Deposits",
+            ) +
+            statCard(
+              `₹${activeDeposits.toLocaleString("en-IN")}`,
+              "Held (Active)",
+              "orange",
+            ) +
+            statCard(
+              `₹${vacatedDeposits.toLocaleString("en-IN")}`,
+              "To Refund",
+              "red",
+            ),
+          tableHtml: `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Tenant Name</th>
+                    <th>Phone Number</th>
+                    <th>Room</th>
+                    <th>Security Deposit</th>
+                    <th>Deposit Paid On</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>`,
+          footerNote: `Total Security Deposits: ₹${totalDeposits.toLocaleString("en-IN")}`,
+        });
+      }
+
+      if (!html) {
+        setLoading(false);
+        return;
+      }
 
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri);
     } catch (error) {
       console.log("Report generation error:", error);
-      alert("Failed to generate report. Please try again.");
+      showAlert("Error", "Failed to generate report. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -632,7 +861,14 @@ export default function ReportsScreen({ navigation }) {
         </View>
 
         <Text style={styles.sectionTitle}>Generate Report</Text>
-        {["Tenants", "Rooms", "Payments", "Expenses", "Profit"].map((type) => (
+        {[
+          "Tenants",
+          "Rooms",
+          "Payments",
+          "Expenses",
+          "Profit",
+          "Security Deposit",
+        ].map((type) => (
           <TouchableOpacity
             key={type}
             style={styles.button}

@@ -1,14 +1,12 @@
+import { showAlert } from "../../services/alertService";
 import React, { useState, useCallback } from "react";
-import {
-  View,
+import { View,
   Text,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
   TextInput,
-  ActivityIndicator,
-  Alert,
-} from "react-native";
+  ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
@@ -74,7 +72,7 @@ export default function EditFoodMenuScreen({ navigation, route }) {
       setSaving(true);
       const pgId = await getPgId();
       if (!pgId) {
-        Alert.alert("Error", "PG not selected");
+        showAlert("Error", "PG not selected");
         setSaving(false);
         return;
       }
@@ -84,11 +82,11 @@ export default function EditFoodMenuScreen({ navigation, route }) {
         menu,
       });
 
-      Alert.alert("Success", "Food menu saved successfully");
+      showAlert("Success", "Food menu saved successfully");
       navigation.goBack();
     } catch (e) {
       console.log("Save food menu error:", e);
-      Alert.alert("Error", "Failed to save food menu");
+      showAlert("Error", "Failed to save food menu");
     } finally {
       setSaving(false);
     }
