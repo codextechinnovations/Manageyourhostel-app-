@@ -101,7 +101,7 @@ export default function RaiseIssueScreen({ navigation }) {
         try {
             const requestData = {
                 ownerId: userInfo.ownerId,
-                ownerName: userInfo.name || "PG Owner",
+                ownerName: userInfo.name || "Hostel Owner",
                 ownerPhone: userInfo.phone || "",
                 title: form.title.trim(),
                 issueType: form.issueType,
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     priorityBtnActive: {
-        backgroundColor: "#1a1a4e",
+        backgroundColor: "#0c2461",
     },
     priorityText: {
         fontSize: 14,

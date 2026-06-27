@@ -22,7 +22,7 @@ export default function PlanExpiredScreen({ navigation, route }) {
 
   const openWhatsApp = async () => {
     const text = encodeURIComponent(
-      "My ManageYourPG trial or plan has expired. Please help activate my account."
+      "My ManageYourHostel trial or plan has expired. Please help activate my account."
     );
     const url = `https://wa.me/${SUPPORT_NUMBER}?text=${text}`;
     await Linking.openURL(url);
@@ -55,7 +55,7 @@ export default function PlanExpiredScreen({ navigation, route }) {
 
         <TouchableOpacity style={styles.secondaryButton} onPress={checkAgain} disabled={checking}>
           {checking ? (
-            <ActivityIndicator size="small" color="#1a1a4e" />
+            <ActivityIndicator size="small" color="#0c2461" />
           ) : (
             <Text style={styles.secondaryText}>I've Paid, Check Again</Text>
           )}
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 22,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontFamily: fonts.extraBold,
-    color: "#1a1a4e",
+    color: "#0c2461",
     marginBottom: 10,
   },
   message: {
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   secondaryText: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontSize: 14,
     fontFamily: fonts.bold,
   },

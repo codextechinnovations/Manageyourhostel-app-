@@ -73,7 +73,7 @@ const checkSubscriptionReminder = async () => {
     const today = new Date().toDateString();
     if (lastShown === today) return;
 
-    const res = await API.get("/pg-owner/subscription", { timeout: 30000 });
+    const res = await API.get("/hostel-owner/subscription", { timeout: 30000 });
     const sub = res?.data?.data;
     if (!sub || sub.isExpired) return;
 
@@ -91,7 +91,7 @@ const checkSubscriptionReminder = async () => {
 
     const openRenewalWhatsApp = async () => {
       const text = encodeURIComponent(
-        "Hi, I want to renew my ManageYourPG subscription before it expires."
+        "Hi, I want to renew my ManageYourHostel subscription before it expires."
       );
       const urls = [
         `whatsapp://send?phone=919741821179&text=${text}`,
@@ -182,7 +182,7 @@ export default function App() {
     <>
       <StatusBar
         barStyle="light-content"
-        backgroundColor="#0b1660"
+        backgroundColor="#0c2461"
         translucent={false}
         animated
       />

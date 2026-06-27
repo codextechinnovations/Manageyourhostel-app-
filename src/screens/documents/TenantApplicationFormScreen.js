@@ -14,10 +14,10 @@ import * as Sharing from "expo-sharing";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
 import { showAlert } from "../../services/alertService";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
 import {
-  getPgLogoBase64,
+  getHostelLogoBase64,
   getLogoHtml,
 } from "../../helper/logoHelper";
 import {
@@ -37,7 +37,7 @@ export default function TenantApplicationFormScreen({ route, navigation }) {
   const tenant = route.params?.tenant;
   console.log("TenantApplicationFormScreen tenant:", tenant);
 
-  const [pgInfo, setPgInfo] = useState(null);
+  const [hostelInfo, setHostelInfo] = useState(null);
   const [logoHtml, setLogoHtml] = useState("");
   const [htmlContent, setHtmlContent] = useState("");
   const [loading, setLoading] = useState(true);
@@ -56,24 +56,24 @@ export default function TenantApplicationFormScreen({ route, navigation }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
-      const storedPGs = await AsyncStorage.getItem("pgs");
-      const pgs = safeParse(storedPGs, []);
-      const currentPg = pgs.find((p) => p._id === pgId) || pgs[0];
+      const hostelId = await getHostelId();
+      const storedHostels = await AsyncStorage.getItem("hostels");
+      const hostels = safeParse(storedHostels, []);
+      const currentHostel = hostels.find((p) => p._id === hostelId) || hostels[0];
 
       // Owner details provide email and fallback phone
       const ownerRaw = await AsyncStorage.getItem("owner");
       const owner = safeParse(ownerRaw, {});
 
       const info = {
-        name: currentPg?.name || "Your PG",
-        address: currentPg?.address || "Address Line, City, State",
-        phone: currentPg?.phone || owner?.phone || "+91 XXXXX XXXXX",
-        email: owner?.email || "pg@email.com",
+        name: currentHostel?.name || "Your Hostel",
+        address: currentHostel?.address || "Address Line, City, State",
+        phone: currentHostel?.phone || owner?.phone || "+91 XXXXX XXXXX",
+        email: owner?.email || "hostel@email.com",
       };
-      setPgInfo(info);
+      setHostelInfo(info);
 
-      const logoBase64 = await getPgLogoBase64(pgId);
+      const logoBase64 = await getHostelLogoBase64(hostelId);
       const logoHtmlString = getLogoHtml(logoBase64, 44);
       setLogoHtml(logoHtmlString);
 
@@ -167,7 +167,7 @@ export default function TenantApplicationFormScreen({ route, navigation }) {
     return (
       <AppLayout title="Application Form" showBack navigation={navigation} hideBottom>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
           <Text style={[styles.loadingText, F.medium]}>
             Loading application form...
           </Text>
@@ -185,7 +185,7 @@ export default function TenantApplicationFormScreen({ route, navigation }) {
     >
       <View style={styles.container}>
         <View style={styles.tenantCard}>
-          <Ionicons name="person-circle-outline" size={28} color="#1a1a4e" />
+          <Ionicons name="person-circle-outline" size={28} color="#0c2461" />
           <View style={styles.tenantInfo}>
             <Text style={[styles.tenantName, F.semibold]} numberOfLines={1}>
               {tenant.name || tenant.tenantName || "Tenant"}
@@ -212,8 +212,8 @@ export default function TenantApplicationFormScreen({ route, navigation }) {
             disabled={generating}
             activeOpacity={0.85}
           >
-            <Ionicons name="share-outline" size={16} color="#1a1a4e" />
-            <Text style={[styles.actionBtnText, F.semibold, { color: "#1a1a4e" }]}>
+            <Ionicons name="share-outline" size={16} color="#0c2461" />
+            <Text style={[styles.actionBtnText, F.semibold, { color: "#0c2461" }]}>
               {generating ? "Generating..." : "Share PDF"}
             </Text>
           </TouchableOpacity>
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   primaryAction: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
   },
   secondaryAction: {
     backgroundColor: "#E0E7FF",
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
   downloadBtn: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",

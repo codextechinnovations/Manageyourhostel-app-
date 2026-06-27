@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "PG Hub",
-    "slug": "mypghubx",
-    "version": "1.0.9",
+    "name": "Hostel Hub",
+    "slug": "myhostelhubx",
+    "version": "1.0.13",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "8"
+      "buildNumber": "13"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +23,7 @@
       },
       "edgeToEdgeEnabled": false,
       "package": "com.manageyourpg.getyourstay",
-      "versionCode": 9
+      "versionCode": 13
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -11,21 +11,14 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { safeParse } from "../helper/safeParse";
-import Svg, {
-  Defs,
-  LinearGradient as SvgGrad,
-  Stop,
-  Rect,
-  Polygon,
-  Text as SvgText,
-  ClipPath,
-} from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { clearTokens } from "../services/tokenService";
 import { useLanguage } from "../i18n/LanguageContext";
 import { Linking } from "react-native";
 import API from "../services/api";
-import { getPgId } from "../helper/pgHelper";
+import { getHostelId } from "../helper/hostelHelper";
+
+const APP_LOGO = require("../../assets/logo.png");
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
   medium: { fontFamily: "Poppins_500Medium" },
@@ -34,87 +27,27 @@ const F = {
   extrabold: { fontFamily: "Poppins_800ExtraBold" },
 };
 
-const HERO = ["#1a1a4e", "#2d2d7e", "#1e3a8a"];
+const HERO = ["#0c2461", "#0e7490", "#0891b2"];
 
-/* ─── Inline PGHub Logo (SVG) ─── */
-function PGLogo({ size = 52, borderRadius = 14 }) {
+/* ─── App Logo (Image) ─── */
+function HostelLogo({ size = 150, borderRadius = 14 }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 52 52">
-      <Defs>
-        <SvgGrad id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#1a1a4e" />
-          <Stop offset="50%" stopColor="#2d2d7e" />
-          <Stop offset="100%" stopColor="#1e3a8a" />
-        </SvgGrad>
-        <SvgGrad id="slash" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#22c55e" />
-          <Stop offset="100%" stopColor="#15803d" />
-        </SvgGrad>
-        <ClipPath id="clip">
-          <Rect width="52" height="52" rx={borderRadius} />
-        </ClipPath>
-      </Defs>
-      <Rect width="52" height="52" rx={borderRadius} fill="url(#bg)" />
-      <Polygon
-        points="0,36 52,14 52,52 0,52"
-        fill="url(#slash)"
-        clipPath="url(#clip)"
-        opacity="0.85"
-      />
-      <SvgText
-        x="26"
-        y="29"
-        textAnchor="middle"
-        dominantBaseline="middle"
-        fontFamily="Poppins_800ExtraBold"
-        fontWeight="800"
-        fontSize="20"
-        fill="white"
-        letterSpacing="-1"
-      >
-        PG
-      </SvgText>
-    </Svg>
+    <Image
+      source={APP_LOGO}
+      style={{ width: size, height: size, borderRadius }}
+      resizeMode="cover"
+    />
   );
 }
 
 /* ─── Small logo for header / footer ─── */
-function PGLogoSmall({ size = 22 }) {
+function HostelLogoSmall({ size = 80 }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 22 22">
-      <Defs>
-        <SvgGrad id="sbg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#1a1a4e" />
-          <Stop offset="100%" stopColor="#1e3a8a" />
-        </SvgGrad>
-        <SvgGrad id="sslash" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#22c55e" />
-          <Stop offset="100%" stopColor="#15803d" />
-        </SvgGrad>
-        <ClipPath id="sclip">
-          <Rect width="22" height="22" rx="6" />
-        </ClipPath>
-      </Defs>
-      <Rect width="22" height="22" rx="6" fill="url(#sbg)" />
-      <Polygon
-        points="0,14 22,5 22,22 0,22"
-        fill="url(#sslash)"
-        clipPath="url(#sclip)"
-        opacity="0.85"
-      />
-      <SvgText
-        x="11"
-        y="12"
-        textAnchor="middle"
-        dominantBaseline="middle"
-        fontFamily="Poppins_800ExtraBold"
-        fontWeight="800"
-        fontSize="9"
-        fill="white"
-      >
-        PG
-      </SvgText>
-    </Svg>
+    <Image
+      source={APP_LOGO}
+      style={{ width: size, height: size, borderRadius: 6 }}
+      resizeMode="cover"
+    />
   );
 }
 
@@ -129,19 +62,23 @@ export default function CustomDrawer({ onClose, navigation }) {
   };
 
   const { t, locale, changeLanguage, languages } = useLanguage();
-  const [showPGs, setShowPGs] = useState(false);
+  const [showHostels, setShowHostels] = useState(false);
   const [showLangModal, setShowLangModal] = useState(false);
-  const [pgName, setPgName] = useState("");
-  const [pgAddr, setPgAddr] = useState("");
-  const [pgs, setPgs] = useState([]);
+  const [hostelName, setHostelName] = useState("");
+  const [hostelAddr, setHostelAddr] = useState("");
+  const [hostels, setHostels] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletLoading, setWalletLoading] = useState(false);
 
-  const loadWallet = async (pgId) => {
+  const loadWallet = async (hostelId) => {
     try {
       setWalletLoading(true);
-      const id = pgId || (await getPgId());
+      const id = hostelId || (await getHostelId());
+      if (!isValidHostelId(id)) {
+        setWalletBalance(0);
+        return;
+      }
       const res = await API.get(`/wallet/${id}`, { timeout: 30000 });
       setWalletBalance(res?.data?.data?.balance || 0);
     } catch (e) {
@@ -152,35 +89,35 @@ export default function CustomDrawer({ onClose, navigation }) {
   };
 
   useEffect(() => {
-    const loadPG = async () => {
-      const storedPGs = await AsyncStorage.getItem("pgs");
-      const currentId = await AsyncStorage.getItem("pg_id");
-      if (storedPGs) {
-        const parsed = safeParse(storedPGs, []);
-        setPgs(parsed);
+    const loadHostel = async () => {
+      const storedHostels = await AsyncStorage.getItem("hostels");
+      const currentId = await AsyncStorage.getItem("hostel_id");
+      if (storedHostels) {
+        const parsed = safeParse(storedHostels, []);
+        setHostels(parsed);
         setSelectedId(currentId);
         const current = parsed.find((p) => p._id === currentId) || parsed[0];
-        setPgName(current?.name || "");
-        setPgAddr(current?.address || "");
+        setHostelName(current?.name || "");
+        setHostelAddr(current?.address || "");
         await loadWallet(current?._id || currentId);
       }
     };
-    loadPG();
+    loadHostel();
   }, []);
 
-  const handleSelectPG = async (pg) => {
-    await AsyncStorage.setItem("pg_id", pg._id);
-    setPgName(pg.name);
-    setPgAddr(pg.address || "");
-    setSelectedId(pg._id);
-    setShowPGs(false);
-    await loadWallet(pg._id);
+  const handleSelectHostel = async (hostel) => {
+    await AsyncStorage.setItem("hostel_id", hostel._id);
+    setHostelName(hostel.name);
+    setHostelAddr(hostel.address || "");
+    setSelectedId(hostel._id);
+    setShowHostels(false);
+    await loadWallet(hostel._id);
   };
 
   const handleLogout = async () => {
     try {
       await clearTokens();
-      await AsyncStorage.multiRemove(["owner", "pgs", "pg_id"]);
+      await AsyncStorage.multiRemove(["owner", "hostels", "hostel_id"]);
       navigation.navigate("Login");
     } catch (err) {
       console.log("Logout error:", err);
@@ -212,8 +149,7 @@ export default function CustomDrawer({ onClose, navigation }) {
         {/* Top row: app logo + name + close */}
         <View style={styles.headerTopRow}>
           <View style={styles.appNameRow}>
-            <PGLogoSmall size={22} />
-            <Text style={[styles.appName, F.bold]}>MY Pg</Text>
+            <Text style={[styles.appName, F.bold]}>ManageYourHostel</Text>
           </View>
           <TouchableOpacity
             style={styles.closeBtn}
@@ -224,29 +160,29 @@ export default function CustomDrawer({ onClose, navigation }) {
           </TouchableOpacity>
         </View>
 
-        {/* PG logo + info */}
+        {/* Hostel logo + info */}
         <TouchableOpacity
           onPress={() => navigation.navigate("MyProfile")}
-          style={styles.pgRow}
+          style={styles.hostelRow}
         >
           <View style={styles.logoBg}>
             {(() => {
-              const currentPG = pgs.find((p) => p._id === selectedId) || pgs[0];
-              return currentPG?.logo ? (
+              const currentHostel = hostels.find((p) => p._id === selectedId) || hostels[0];
+              return currentHostel?.logo ? (
                 <Image
-                  source={{ uri: currentPG.logo }}
+                  source={{ uri: currentHostel.logo }}
                   style={styles.headerLogo}
                 />
               ) : (
-                <PGLogo size={52} borderRadius={12} />
+                <HostelLogo size={52} borderRadius={12} />
               );
             })()}
           </View>
-          <View style={styles.pgInfo}>
-            <Text style={[styles.pgName, F.bold]} numberOfLines={1}>
-              {pgName || "Your PG"}
+          <View style={styles.hostelInfo}>
+            <Text style={[styles.hostelName, F.bold]} numberOfLines={1}>
+              {hostelName || "Your Hostel"}
             </Text>
-            <View style={styles.pgStatusRow}>
+            <View style={styles.hostelStatusRow}>
               <View style={styles.activeDot} />
               <Text style={[styles.activeText, F.medium]}>Active</Text>
             </View>
@@ -270,20 +206,20 @@ export default function CustomDrawer({ onClose, navigation }) {
           </View>
         </TouchableOpacity>
       </LinearGradient>
-      <SectionLabel label="Switch PG" />
+      <SectionLabel label="Switch Hostel" />
 
       <TouchableOpacity
-        style={styles.pgSelector}
-        onPress={() => setShowPGs(!showPGs)}
+        style={styles.hostelSelector}
+        onPress={() => setShowHostels(!showHostels)}
         activeOpacity={0.85}
       >
-        <View style={styles.pgSelectorLeft}>
+        <View style={styles.hostelSelectorLeft}>
           {(() => {
-            const currentPG = pgs.find((p) => p._id === selectedId) || pgs[0];
-            return currentPG?.logo ? (
+            const currentHostel = hostels.find((p) => p._id === selectedId) || hostels[0];
+            return currentHostel?.logo ? (
               <Image
-                source={{ uri: currentPG.logo }}
-                style={styles.pgSelectorLogo}
+                source={{ uri: currentHostel.logo }}
+                style={styles.hostelSelectorLogo}
               />
             ) : (
               <View
@@ -293,49 +229,49 @@ export default function CustomDrawer({ onClose, navigation }) {
               </View>
             );
           })()}
-          <Text style={[styles.pgSelectorText, F.semibold]} numberOfLines={1}>
-            {pgName || "Select PG"}
+          <Text style={[styles.hostelSelectorText, F.semibold]} numberOfLines={1}>
+            {hostelName || "Select Hostel"}
           </Text>
         </View>
         <Ionicons
-          name={showPGs ? "chevron-up" : "chevron-down"}
+          name={showHostels ? "chevron-up" : "chevron-down"}
           size={16}
           color="#9CA3AF"
         />
       </TouchableOpacity>
 
-      {showPGs && (
-        <View style={styles.pgDropdown}>
-          {pgs.map((pg) => {
-            const isSelected = pg._id === selectedId;
+      {showHostels && (
+        <View style={styles.hostelDropdown}>
+          {hostels.map((hostel) => {
+            const isSelected = hostel._id === selectedId;
             return (
               <TouchableOpacity
-                key={pg._id}
-                style={[styles.pgOption, isSelected && styles.pgOptionActive]}
-                onPress={() => handleSelectPG(pg)}
+                key={hostel._id}
+                style={[styles.hostelOption, isSelected && styles.hostelOptionActive]}
+                onPress={() => handleSelectHostel(hostel)}
                 activeOpacity={0.8}
               >
-                {pg.logo ? (
+                {hostel.logo ? (
                   <Image
-                    source={{ uri: pg.logo }}
-                    style={styles.pgOptionLogo}
+                    source={{ uri: hostel.logo }}
+                    style={styles.hostelOptionLogo}
                   />
                 ) : (
                   <View
                     style={[
-                      styles.pgOptionDot,
+                      styles.hostelOptionDot,
                       { backgroundColor: isSelected ? "#10B981" : "#D1D5DB" },
                     ]}
                   />
                 )}
                 <Text
                   style={[
-                    styles.pgOptionText,
+                    styles.hostelOptionText,
                     F.medium,
-                    isSelected && styles.pgOptionTextActive,
+                    isSelected && styles.hostelOptionTextActive,
                   ]}
                 >
-                  {pg.name}
+                  {hostel.name}
                 </Text>
                 {isSelected && (
                   <Ionicons name="checkmark" size={14} color="#10B981" />
@@ -354,52 +290,52 @@ export default function CustomDrawer({ onClose, navigation }) {
       <MenuItem
         icon="person-circle-outline"
         label="My Profile"
-        color="#3FA9F5"
+        color="#0c2461"
         bg="#EFF6FF"
         onPress={() => navigate("MyProfile")}
       />
       <MenuItem
         icon="cash-outline"
         label="Bank Details"
-        color="#8B5CF6"
+        color="#0c2461"
         bg="#F5F3FF"
         onPress={() => navigate("BankAccount")}
       />
 
-      {/* ══════════ PG SWITCH ══════════ */}
+      {/* ══════════ Hostel SWITCH ══════════ */}
 
       <MenuItem
         icon="pizza-outline"
         label="Food Menu"
-        color="#8B5CF6"
+        color="#0c2461"
         bg="#F5F3FF"
         onPress={() => navigate("FoodMenu")}
       />
       <MenuItem
         icon="sparkles-outline"
         label="Cleaning And Pest Control"
-        color="#8B5CF6"
+        color="#0c2461"
         bg="#F5F3FF"
         onPress={() => navigate("CoomingSoon")}
       />
       <MenuItem
         icon="camera-outline"
         label="CCTV"
-        color="#8B5CF6"
+        color="#0c2461"
         bg="#F5F3FF"
         onPress={() => navigate("CoomingSoon")}
       />
       <MenuItem
         icon="camera-outline"
         label="Expenses"
-        color="#8B5CF6"
+        color="#0c2461"
         bg="#F5F3FF"
         onPress={() => navigate("Expenses")}
       />
       <MenuItem
         icon="folder-open-outline"
         label="Tenant Documents"
-        color="#1a1a4e"
+        color="#0c2461"
         bg="#E0E7FF"
         onPress={() => navigate("TenantDocuments")}
       />
@@ -413,9 +349,9 @@ export default function CustomDrawer({ onClose, navigation }) {
       <MenuItem
         icon="globe-outline"
         label="Website"
-        color="#8B5CF6"
+        color="#0c2461"
         bg="#F5F3FF"
-        onPress={() => openLink("https://owner.manageyourpg.com")}
+        onPress={() => openLink("https://owner.manageyourhostel.com")}
       />
 
       {/* ══════════ HELP ══════════ */}
@@ -427,7 +363,7 @@ export default function CustomDrawer({ onClose, navigation }) {
         activeOpacity={0.8}
       >
         <View style={[styles.menuIconBox, { backgroundColor: "#EEF2FF" }]}>
-          <Ionicons name="language-outline" size={19} color="#6366F1" />
+          <Ionicons name="language-outline" size={19} color="#0c2461" />
         </View>
         <View style={styles.langMenuContent}>
           <Text style={[styles.menuLabel, F.semibold]}>{t("language")}</Text>
@@ -511,10 +447,10 @@ export default function CustomDrawer({ onClose, navigation }) {
       {/* ══════════ FOOTER ══════════ */}
       <View style={styles.footer}>
         <View style={styles.footerLogoRow}>
-          <PGLogoSmall size={20} />
+          <HostelLogoSmall size={20} />
           <View>
-            <Text style={[styles.footerAppName, F.extrabold]}>MY PG</Text>
-            <Text style={[styles.footerTagline, F.medium]}>MANAGE YOUR PG</Text>
+            <Text style={[styles.footerAppName, F.extrabold]}>ManageYourHostel</Text>
+            <Text style={[styles.footerTagline, F.medium]}>MANAGE YOUR Hostel</Text>
           </View>
         </View>
 
@@ -528,7 +464,7 @@ export default function CustomDrawer({ onClose, navigation }) {
           </TouchableOpacity>
           <Text style={styles.footerDot}>·</Text>
           <TouchableOpacity
-            onPress={() => openLink("https://manageyourpg.com/")}
+            onPress={() => openLink("https://manageyourhostel.com/")}
           >
             <Text style={[styles.footerLink, F.medium]}>Contact Us</Text>
           </TouchableOpacity>
@@ -538,7 +474,7 @@ export default function CustomDrawer({ onClose, navigation }) {
           >
             <Text style={[styles.footerLink, F.medium]}>Privacy</Text>
           </TouchableOpacity>
-          {/* <TouchableOpacity onPress={() => openLink("https://owner.manageyourpg.com/login")}><Text style={[styles.footerLink, F.medium]}>Use Our website</Text></TouchableOpacity> */}
+          {/* <TouchableOpacity onPress={() => openLink("https://owner.manageyourhostel.com/login")}><Text style={[styles.footerLink, F.medium]}>Use Our website</Text></TouchableOpacity> */}
         </View>
 
         <Text style={[styles.version, F.regular]}>Version 1.0.0</Text>
@@ -635,7 +571,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  pgRow: {
+  hostelRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
@@ -653,9 +589,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: "#fff",
   },
-  pgInfo: { flex: 1 },
-  pgName: { color: "#fff", fontSize: 15, letterSpacing: -0.3, marginBottom: 4 },
-  pgStatusRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  hostelInfo: { flex: 1 },
+  hostelName: { color: "#fff", fontSize: 15, letterSpacing: -0.3, marginBottom: 4 },
+  hostelStatusRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   activeDot: {
     width: 6,
     height: 6,
@@ -675,7 +611,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   walletText: { color: "#fff", fontSize: 10 },
-  pgAddrText: { color: "rgba(255,255,255,0.45)", fontSize: 10 },
+  hostelAddrText: { color: "rgba(255,255,255,0.45)", fontSize: 10 },
 
   /* Section label */
   sectionLabel: {
@@ -713,8 +649,8 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
 
-  /* PG selector */
-  pgSelector: {
+  /* Hostel selector */
+  hostelSelector: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -726,22 +662,22 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: "#E5E7EB",
   },
-  pgSelectorLeft: {
+  hostelSelectorLeft: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     flex: 1,
   },
-  pgSelectorText: { fontSize: 13, color: "#111827", flex: 1 },
-  pgSelectorLogo: {
+  hostelSelectorText: { fontSize: 13, color: "#111827", flex: 1 },
+  hostelSelectorLogo: {
     width: 36,
     height: 36,
     borderRadius: 11,
     backgroundColor: "#F3F4F6",
   },
 
-  /* PG dropdown */
-  pgDropdown: {
+  /* Hostel dropdown */
+  hostelDropdown: {
     marginHorizontal: 18,
     marginTop: 6,
     backgroundColor: "#fff",
@@ -750,7 +686,7 @@ const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
     overflow: "hidden",
   },
-  pgOption: {
+  hostelOption: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
@@ -759,16 +695,16 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
     borderBottomColor: "#F3F4F6",
   },
-  pgOptionActive: { backgroundColor: "#F0FDF4" },
-  pgOptionDot: { width: 7, height: 7, borderRadius: 4 },
-  pgOptionLogo: {
+  hostelOptionActive: { backgroundColor: "#F0FDF4" },
+  hostelOptionDot: { width: 7, height: 7, borderRadius: 4 },
+  hostelOptionLogo: {
     width: 28,
     height: 28,
     borderRadius: 8,
     backgroundColor: "#F3F4F6",
   },
-  pgOptionText: { flex: 1, fontSize: 12, color: "#374151" },
-  pgOptionTextActive: { color: "#10B981" },
+  hostelOptionText: { flex: 1, fontSize: 12, color: "#374151" },
+  hostelOptionTextActive: { color: "#10B981" },
 
   /* Logout */
   logoutBtn: {
@@ -802,7 +738,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 14,
   },
-  footerAppName: { fontSize: 13, color: "#1a1a4e", lineHeight: 17 },
+  footerAppName: { fontSize: 13, color: "#0c2461", lineHeight: 17 },
   footerTagline: { fontSize: 8, color: "#9CA3AF", letterSpacing: 1.2 },
   footerLinks: {
     flexDirection: "row",

@@ -18,7 +18,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -42,7 +42,7 @@ const formatDate = (date) => {
   }
 };
 
-const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
+const generateIdCardHtml = (tenant, hostelName, hostelLogoUrl) => {
   const tenantId = String(tenant._id).slice(-8).toUpperCase();
   const issuedOn = formatDate(tenant.checkInDate || tenant.checkinDate);
   const aadhaarFmt = tenant.aadhaar
@@ -50,25 +50,23 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
     : "XXXX XXXX XXXX";
   const photoUrl =
     tenant.passportPhoto || tenant.userPhoto || tenant.id_proof || "";
-  const displayPgName = pgName || "Your PG";
+  const displayHostelName = hostelName || "Your Hostel";
 
-  const pgLogoHtml = pgLogoUrl
-    ? `<img src="${pgLogoUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;" />`
-    : `<div class="logo-slash"></div><span class="logo-text">PG</span>`;
+  const hostelLogoHtml = hostelLogoUrl
+    ? `<img src="${hostelLogoUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;" />`
+    : `<div class="logo-slash"></div><span class="logo-text">Hostel</span>`;
 
   const gysLogoSvg = `
     <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="64" height="64" rx="12" fill="#0f1e3d"/>
-      <rect x="8" y="28" width="14" height="28" rx="2" fill="#f97316"/>
-      <rect x="12" y="34" width="6" height="6" rx="1" fill="#0f1e3d"/>
-      <rect x="12" y="44" width="6" height="6" rx="1" fill="#0f1e3d"/>
-      <rect x="25" y="14" width="14" height="42" rx="2" fill="#ffffff"/>
-      <rect x="29" y="20" width="6" height="6" rx="1" fill="#0f1e3d"/>
-      <rect x="29" y="30" width="6" height="6" rx="1" fill="#0f1e3d"/>
-      <rect x="29" y="40" width="6" height="6" rx="1" fill="#0f1e3d"/>
-      <rect x="42" y="28" width="14" height="28" rx="2" fill="#f97316"/>
-      <rect x="46" y="34" width="6" height="6" rx="1" fill="#0f1e3d"/>
-      <rect x="46" y="44" width="6" height="6" rx="1" fill="#0f1e3d"/>
+      <defs>
+        <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#0c2461"/>
+          <stop offset="50%" stop-color="#0e7490"/>
+          <stop offset="100%" stop-color="#0891b2"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="12" fill="url(#brandGrad)"/>
+      <path d="M20 12 L20 52 L28 52 L28 36 L36 36 L36 52 L44 52 L44 12 L36 12 L36 28 L28 28 L28 12 Z" fill="#ffffff"/>
     </svg>
   `;
 
@@ -116,7 +114,7 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
     }
     .front { background: #ffffff; display: flex; flex-direction: column; }
     .front-header {
-      background: linear-gradient(135deg, #1a1a4e 0%, #2d2d7e 50%, #1e3a8a 100%);
+      background: linear-gradient(135deg, #0c2461 0%, #0e7490 50%, #0c2461 100%);
       padding: 18px 18px 14px;
       position: relative;
       overflow: hidden;
@@ -158,7 +156,7 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
       position: absolute;
       bottom: 0; left: 0; right: 0;
       height: 42%;
-      background: linear-gradient(135deg, #22c55e, #15803d);
+      background: linear-gradient(135deg, #0c2461, #0891b2);
       opacity: 0.9;
       clip-path: polygon(0 60%, 100% 20%, 100% 100%, 0 100%);
     }
@@ -169,9 +167,9 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
       letter-spacing: -0.5px;
       position: relative; z-index: 1;
     }
-    .pg-title-wrap { flex: 1; padding: 0 10px; }
-    .pg-title { color: #fff; font-size: 14px; font-weight: 700; letter-spacing: -0.3px; }
-    .pg-sub { color: rgba(255,255,255,0.55); font-size: 9px; font-weight: 500; margin-top: 1px; }
+    .hostel-title-wrap { flex: 1; padding: 0 10px; }
+    .hostel-title { color: #fff; font-size: 14px; font-weight: 700; letter-spacing: -0.3px; }
+    .hostel-sub { color: rgba(255,255,255,0.55); font-size: 9px; font-weight: 500; margin-top: 1px; }
     .active-badge {
       background: rgba(34,197,94,0.2);
       border: 1px solid rgba(34,197,94,0.5);
@@ -224,7 +222,7 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
       display: flex; align-items: center; justify-content: center;
       font-size: 28px; color: #94a3b8;
     }
-    .tenant-name { font-size: 16px; font-weight: 800; color: #1a1a2e; letter-spacing: -0.4px; text-align: center; margin-bottom: 2px; }
+    .tenant-name { font-size: 16px; font-weight: 800; color: #0c2461; letter-spacing: -0.4px; text-align: center; margin-bottom: 2px; }
     .tenant-occ { font-size: 10px; font-weight: 500; color: #64748b; text-align: center; margin-bottom: 14px; }
     .details-grid {
       width: 100%;
@@ -242,10 +240,10 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
     .detail-item.accent { background: #eff6ff; border-color: #bfdbfe; }
     .detail-item.full { grid-column: span 2; }
     .detail-label { font-size: 8px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
-    .detail-value { font-size: 11px; font-weight: 600; color: #1a1a2e; }
+    .detail-value { font-size: 11px; font-weight: 600; color: #0c2461; }
     .detail-value.blue { color: #1e40af; }
     .back {
-      background: linear-gradient(155deg, #0d0d2e 0%, #1a1a4e 40%, #1e3a8a 100%);
+      background: linear-gradient(155deg, #0d0d2e 0%, #0c2461 40%, #0c2461 100%);
       display: flex; flex-direction: column;
       overflow: hidden; position: relative;
     }
@@ -289,7 +287,7 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
       background: #f1f5f9;
       border-radius: 6px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 9px; font-weight: bold; color: #1a1a4e;
+      font-size: 9px; font-weight: bold; color: #0c2461;
     }
     .qr-info { flex: 1; }
     .qr-title { color: #fff; font-size: 11px; font-weight: 700; margin-bottom: 4px; }
@@ -321,10 +319,10 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
     <div class="card front">
       <div class="front-header">
         <div class="header-top">
-          <div class="logo-box">${pgLogoHtml}</div>
-          <div class="pg-title-wrap">
-            <div class="pg-title">${displayPgName}</div>
-            <div class="pg-sub">Tenant Identification Card</div>
+          <div class="logo-box">${hostelLogoHtml}</div>
+          <div class="hostel-title-wrap">
+            <div class="hostel-title">${displayHostelName}</div>
+            <div class="hostel-sub">Tenant Identification Card</div>
           </div>
           <div class="active-badge">● ACTIVE</div>
         </div>
@@ -372,11 +370,11 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
       <div class="accent-bar"></div>
       <div class="back-header">
         <div>
-          <div class="back-title">${displayPgName}</div>
+          <div class="back-title">${displayHostelName}</div>
           <div class="back-sub">Tenant ID — Reverse Side</div>
         </div>
         <div class="logo-box" style="width:32px;height:32px;border-radius:8px">
-          ${pgLogoHtml}
+          ${hostelLogoHtml}
         </div>
       </div>
       <div class="back-body">
@@ -389,7 +387,7 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
               <div class="qr-detail">
                 ${tenant.name}<br/>
                 ID: #${tenantId}<br/>
-                ${displayPgName}<br/>
+                ${displayHostelName}<br/>
                 Ph: ${tenant.phone}
               </div>
             </div>
@@ -426,14 +424,14 @@ const generateIdCardHtml = (tenant, pgName, pgLogoUrl) => {
       <div class="back-footer-left">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
           ${gysLogoSvg}
-          <span style="font-weight:700;color:rgba(255,255,255,0.7)">GetYourStay</span>
+          <span style="font-weight:700;color:rgba(255,255,255,0.7)">ManageYourHostel</span>
         </div>
         Issued: ${issuedOn}<br/>
         Valid Until: ${validUntil}
       </div>
         <div class="back-footer-right">
           <div class="sig-label">Authorised by</div>
-          <div class="sig-name">${displayPgName} Management</div>
+          <div class="sig-name">${displayHostelName} Management</div>
         </div>
       </div>
     </div>
@@ -451,27 +449,27 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
   const [generating, setGenerating] = useState(false);
   const [showTenantModal, setShowTenantModal] = useState(false);
   const [modalSearch, setModalSearch] = useState("");
-  const [pgName, setPgName] = useState("");
-  const [pgLogo, setPgLogo] = useState("");
+  const [hostelName, setHostelName] = useState("");
+  const [hostelLogo, setHostelLogo] = useState("");
   const [webviewLoading, setWebviewLoading] = useState(false);
   const webViewRef = useRef(null);
 
   useEffect(() => {
-    const loadPG = async () => {
+    const loadHostel = async () => {
       try {
-        const pgId = await getPgId();
-        const storedPGs = await AsyncStorage.getItem("pgs");
-        if (storedPGs) {
-          const pgs = safeParse(storedPGs, []);
-          const current = pgs.find((p) => p._id === pgId) || pgs[0];
-          setPgName(current?.name || "");
-          setPgLogo(current?.logo || "");
+        const hostelId = await getHostelId();
+        const storedHostels = await AsyncStorage.getItem("hostels");
+        if (storedHostels) {
+          const hostels = safeParse(storedHostels, []);
+          const current = hostels.find((p) => p._id === hostelId) || hostels[0];
+          setHostelName(current?.name || "");
+          setHostelLogo(current?.logo || "");
         }
       } catch (err) {
-        console.log("Load PG error:", err);
+        console.log("Load Hostel error:", err);
       }
     };
-    loadPG();
+    loadHostel();
   }, []);
 
   const loadTenants = async () => {
@@ -547,7 +545,7 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
       activeOpacity={0.8}
     >
       <View style={styles.modalAvatar}>
-        <Ionicons name="person-outline" size={20} color="#1a1a4e" />
+        <Ionicons name="person-outline" size={20} color="#0c2461" />
       </View>
       <View style={styles.modalItemContent}>
         <Text style={[styles.modalItemName, F.semibold]} numberOfLines={1}>
@@ -565,7 +563,7 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
     if (!tenant) return;
     try {
       setGenerating(true);
-      const html = generateIdCardHtml(tenant, pgName, pgLogo);
+      const html = generateIdCardHtml(tenant, hostelName, hostelLogo);
       await Print.printAsync({ html });
     } catch (err) {
       console.log("Print error:", err);
@@ -578,7 +576,7 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
     if (!tenant) return;
     try {
       setGenerating(true);
-      const html = generateIdCardHtml(tenant, pgName, pgLogo);
+      const html = generateIdCardHtml(tenant, hostelName, hostelLogo);
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri);
     } catch (err) {
@@ -588,7 +586,7 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
     }
   };
 
-  const htmlContent = tenant ? generateIdCardHtml(tenant, pgName, pgLogo) : "";
+  const htmlContent = tenant ? generateIdCardHtml(tenant, hostelName, hostelLogo) : "";
 
   return (
     <AppLayout
@@ -655,8 +653,8 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
                 disabled={generating}
                 activeOpacity={0.85}
               >
-                <Ionicons name="share-outline" size={16} color="#1a1a4e" />
-                <Text style={[styles.actionBtnText, F.semibold, { color: "#1a1a4e" }]}>
+                <Ionicons name="share-outline" size={16} color="#0c2461" />
+                <Text style={[styles.actionBtnText, F.semibold, { color: "#0c2461" }]}>
                   Share
                 </Text>
               </TouchableOpacity>
@@ -665,7 +663,7 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
             <View style={styles.webviewContainer}>
               {webviewLoading && (
                 <View style={styles.webviewLoader}>
-                  <ActivityIndicator size="large" color="#1a1a4e" />
+                  <ActivityIndicator size="large" color="#0c2461" />
                   <Text style={[styles.webviewLoaderText, F.medium]}>
                     Generating ID card...
                   </Text>
@@ -729,7 +727,7 @@ export default function IdCardGeneratorScreen({ route, navigation }) {
 
             {loading ? (
               <View style={styles.modalLoader}>
-                <ActivityIndicator size="large" color="#1a1a4e" />
+                <ActivityIndicator size="large" color="#0c2461" />
               </View>
             ) : (
               <FlatList
@@ -912,7 +910,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   primaryAction: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
   },
   secondaryAction: {
     backgroundColor: "#E0E7FF",

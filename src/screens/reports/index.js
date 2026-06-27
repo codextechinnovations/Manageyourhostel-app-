@@ -9,15 +9,18 @@ import {
   RefreshControl,
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId, isValidHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
 import { showAlert } from "../../services/alertService";
-import { getPgLogoBase64, getLogoHtml } from "../../helper/logoHelper";
+import { getHostelLogoBase64, getLogoHtml } from "../../helper/logoHelper";
+import { PRIMARY_GRADIENT } from "../../helper/color";
 
 const MONTHS = [
   "January",
@@ -37,10 +40,10 @@ const MONTHS = [
 // ─── Shared HTML helpers ────────────────────────────────────────────────────
 
 const buildPageHtml = ({
-  pgName,
-  pgPhone,
-  pgEmail,
-  pgAddress,
+  hostelName,
+  hostelPhone,
+  hostelEmail,
+  hostelAddress,
   logoHtml,
   reportTitle,
   reportSubtitle,
@@ -59,13 +62,13 @@ const buildPageHtml = ({
     body {
       font-family: 'Poppins', Arial, sans-serif;
       background: #f5f6fa;
-      color: #1a1a4e;
+      color: #0c2461;
       padding: 0;
     }
 
     /* ── Header ── */
     .header {
-      background: #1a1a4e;
+      background: #0c2461;
       color: #fff;
       padding: 22px 32px 16px;
       display: flex;
@@ -81,7 +84,7 @@ const buildPageHtml = ({
     /* ── Report title banner ── */
     .title-banner {
       background: #e8eaf6;
-      border-left: 6px solid #1a1a4e;
+      border-left: 6px solid #0c2461;
       padding: 18px 32px;
     }
     .report-label {
@@ -95,7 +98,7 @@ const buildPageHtml = ({
     .report-title {
       font-size: 26px;
       font-weight: 700;
-      color: #1a1a4e;
+      color: #0c2461;
       letter-spacing: 1px;
       text-transform: uppercase;
     }
@@ -107,7 +110,7 @@ const buildPageHtml = ({
     .report-period {
       display: inline-block;
       margin-top: 10px;
-      background: #1a1a4e;
+      background: #0c2461;
       color: #fff;
       font-size: 11px;
       font-weight: 600;
@@ -135,7 +138,7 @@ const buildPageHtml = ({
     .stat-value {
       font-size: 28px;
       font-weight: 700;
-      color: #1a1a4e;
+      color: #0c2461;
       line-height: 1;
     }
     .stat-value.green  { color: #10b981; }
@@ -160,7 +163,7 @@ const buildPageHtml = ({
       overflow: hidden;
       box-shadow: 0 1px 4px rgba(0,0,0,0.06);
     }
-    thead tr { background: #1a1a4e; color: #fff; }
+    thead tr { background: #0c2461; color: #fff; }
     thead th {
       padding: 12px 14px;
       text-align: left;
@@ -229,7 +232,7 @@ const buildPageHtml = ({
     /* ── Page footer ── */
     .page-footer {
       margin-top: 24px;
-      background: #1a1a4e;
+      background: #0c2461;
       color: #a5b4fc;
       text-align: center;
       padding: 14px 32px;
@@ -247,16 +250,16 @@ const buildPageHtml = ({
     <div class="header-left">
       ${logoHtml}
       <div>
-        <div class="header-brand">${pgName || "My PG"}</div>
+        <div class="header-brand">${hostelName || "My Hostel"}</div>
         <div class="header-tagline">by Codex Tech Innovations &amp; Consultants LLP</div>
         <div class="header-tagline" style="margin-top:6px;">www.getyourstay.in</div>
       </div>
     </div>
     <div class="header-contact">
-      <div><strong style="color:#fff;">${pgName || "My PG"}</strong></div>
-      ${pgAddress ? `<div>${pgAddress}</div>` : ""}
-      ${pgPhone ? `<div>Ph: ${pgPhone}</div>` : ""}
-      ${pgEmail ? `<div>Email: ${pgEmail}</div>` : ""}
+      <div><strong style="color:#fff;">${hostelName || "My Hostel"}</strong></div>
+      ${hostelAddress ? `<div>${hostelAddress}</div>` : ""}
+      ${hostelPhone ? `<div>Ph: ${hostelPhone}</div>` : ""}
+      ${hostelEmail ? `<div>Email: ${hostelEmail}</div>` : ""}
     </div>
   </div>
 
@@ -264,7 +267,7 @@ const buildPageHtml = ({
   <div class="title-banner">
     <div class="report-label">Report</div>
     <div class="report-title">${reportTitle}</div>
-    <div class="report-subtitle">${pgName || "My PG"} &nbsp;•&nbsp; ${reportSubtitle}</div>
+    <div class="report-subtitle">${hostelName || "My Hostel"} &nbsp;•&nbsp; ${reportSubtitle}</div>
     ${reportPeriod ? `<div class="report-period">📅 ${reportPeriod}</div>` : ""}
   </div>
 
@@ -282,7 +285,7 @@ const buildPageHtml = ({
 
   <!-- PAGE FOOTER -->
   <div class="page-footer">
-    <strong>Get Your Stay</strong> &nbsp;|&nbsp; PG Management Platform<br/>
+    <strong>Get Your Stay</strong> &nbsp;|&nbsp; Hostel Management Platform<br/>
     Codex Tech Innovations &amp; Consultants LLP &nbsp;|&nbsp; www.getyourstay.in &nbsp;|&nbsp; Bangalore, Karnataka
   </div>
 
@@ -314,36 +317,36 @@ const emptyRow = (cols) =>
 export default function ReportsScreen({ navigation }) {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [pgName, setPgName] = useState("");
-  const [pgPhone, setPgPhone] = useState("");
-  const [pgEmail, setPgEmail] = useState("");
-  const [pgAddress, setPgAddress] = useState("");
+  const [hostelName, setHostelName] = useState("");
+  const [hostelPhone, setHostelPhone] = useState("");
+  const [hostelEmail, setHostelEmail] = useState("");
+  const [hostelAddress, setHostelAddress] = useState("");
   const [logoHtml, setLogoHtml] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const loadPG = async () => {
-      const pgId = await getPgId();
+    const loadHostel = async () => {
+      const hostelId = await getHostelId();
       try {
-        const res = await API.get(`/pg/${pgId}`);
-        const pg = res?.data?.data || res?.data || {};
-        setPgName(pg.name || "My PG");
-        setPgPhone(pg.phone || "");
-        setPgEmail(pg.email || "");
-        setPgAddress(pg.address || "");
+        const res = await API.get(`/hostel/${hostelId}`);
+        const hostel = res?.data?.data || res?.data || {};
+        setHostelName(hostel.name || "My Hostel");
+        setHostelPhone(hostel.phone || "");
+        setHostelEmail(hostel.email || "");
+        setHostelAddress(hostel.address || "");
       } catch (e) {
-        const storedName = await AsyncStorage.getItem("pgs");
+        const storedName = await AsyncStorage.getItem("hostels");
         if (storedName) {
-          const pgs = safeParse(storedName, []);
-          const pg = pgs.find((p) => p._id === pgId) || pgs[0] || {};
-          setPgName(pg.name || "My PG");
-          setPgAddress(pg.address || "");
+          const hostels = safeParse(storedName, []);
+          const hostel = hostels.find((p) => p._id === hostelId) || hostels[0] || {};
+          setHostelName(hostel.name || "My Hostel");
+          setHostelAddress(hostel.address || "");
         }
       }
-      const logoBase64 = await getPgLogoBase64(pgId);
+      const logoBase64 = await getHostelLogoBase64(hostelId);
       setLogoHtml(getLogoHtml(logoBase64, 44));
     };
-    loadPG();
+    loadHostel();
   }, []);
 
   const formatDate = (date) => {
@@ -362,14 +365,14 @@ export default function ReportsScreen({ navigation }) {
   const generateReport = async (type) => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
+      const hostelId = await getHostelId();
       const monthName = MONTHS[selectedMonth - 1];
 
       let html = "";
 
       // ── TENANTS ────────────────────────────────────────────────────────────
       if (type === "Tenants") {
-        const res = await API.get(`/tenants?pgId=${pgId}`);
+        const res = await API.get(`/tenants?hostelId=${hostelId}`);
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const tenants = Array.isArray(data) ? data : [];
 
@@ -404,10 +407,10 @@ export default function ReportsScreen({ navigation }) {
           : emptyRow(7);
 
         html = buildPageHtml({
-          pgName,
-          pgPhone,
-          pgEmail,
-          pgAddress,
+          hostelName,
+          hostelPhone,
+          hostelEmail,
+          hostelAddress,
           logoHtml,
           reportTitle: "Tenants Report",
           reportSubtitle: "Tenant Occupancy Report",
@@ -441,7 +444,7 @@ export default function ReportsScreen({ navigation }) {
       // ── PAYMENTS ───────────────────────────────────────────────────────────
       else if (type === "Payments") {
         const res = await API.get(
-          `/payments?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`,
+          `/payments?hostelId=${hostelId}&month=${selectedMonth}&year=${selectedYear}`,
         );
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const payments = Array.isArray(data) ? data : [];
@@ -470,10 +473,10 @@ export default function ReportsScreen({ navigation }) {
           : emptyRow(7);
 
         html = buildPageHtml({
-          pgName,
-          pgPhone,
-          pgEmail,
-          pgAddress,
+          hostelName,
+          hostelPhone,
+          hostelEmail,
+          hostelAddress,
           logoHtml,
           reportTitle: "Payments Report",
           reportSubtitle: `${monthName} ${selectedYear}`,
@@ -507,7 +510,7 @@ export default function ReportsScreen({ navigation }) {
       // ── EXPENSES ───────────────────────────────────────────────────────────
       else if (type === "Expenses") {
         const res = await API.get(
-          `/expenses?pgId=${pgId}&month=${selectedMonth}`,
+          `/expenses?hostelId=${hostelId}&month=${selectedMonth}`,
         );
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const expenses = Array.isArray(data) ? data : [];
@@ -533,10 +536,10 @@ export default function ReportsScreen({ navigation }) {
           : emptyRow(5);
 
         html = buildPageHtml({
-          pgName,
-          pgPhone,
-          pgEmail,
-          pgAddress,
+          hostelName,
+          hostelPhone,
+          hostelEmail,
+          hostelAddress,
           logoHtml,
           reportTitle: "Expenses Report",
           reportSubtitle: `${monthName} ${selectedYear}`,
@@ -566,7 +569,7 @@ export default function ReportsScreen({ navigation }) {
 
       // ── ROOMS ──────────────────────────────────────────────────────────────
       else if (type === "Rooms") {
-        const res = await API.get(`/rooms?pgId=${pgId}`);
+        const res = await API.get(`/rooms?hostelId=${hostelId}`);
         const data = res?.data?.data ?? res?.data ?? res ?? [];
         const rooms = Array.isArray(data) ? data : [];
 
@@ -595,10 +598,10 @@ export default function ReportsScreen({ navigation }) {
           : emptyRow(7);
 
         html = buildPageHtml({
-          pgName,
-          pgPhone,
-          pgEmail,
-          pgAddress,
+          hostelName,
+          hostelPhone,
+          hostelEmail,
+          hostelAddress,
           logoHtml,
           reportTitle: "Rooms Report",
           reportSubtitle: "Room Occupancy Overview",
@@ -633,9 +636,9 @@ export default function ReportsScreen({ navigation }) {
       else if (type === "Profit") {
         const [pRes, eRes] = await Promise.all([
           API.get(
-            `/payments?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`,
+            `/payments?hostelId=${hostelId}&month=${selectedMonth}&year=${selectedYear}`,
           ),
-          API.get(`/expenses?pgId=${pgId}&month=${selectedMonth}`),
+          API.get(`/expenses?hostelId=${hostelId}&month=${selectedMonth}`),
         ]);
 
         const pData = pRes?.data?.data ?? pRes?.data ?? pRes ?? [];
@@ -649,10 +652,10 @@ export default function ReportsScreen({ navigation }) {
         const isProfit = profit >= 0;
 
         html = buildPageHtml({
-          pgName,
-          pgPhone,
-          pgEmail,
-          pgAddress,
+          hostelName,
+          hostelPhone,
+          hostelEmail,
+          hostelAddress,
           logoHtml,
           reportTitle: "Profit Report",
           reportSubtitle: `Financial Summary • ${monthName} ${selectedYear}`,
@@ -705,8 +708,8 @@ export default function ReportsScreen({ navigation }) {
       // ── SECURITY DEPOSIT ───────────────────────────────────────────────────
       else if (type === "Security Deposit") {
         const [tRes, pRes] = await Promise.all([
-          API.get(`/tenants?pgId=${pgId}`),
-          API.get(`/payments?pgId=${pgId}&type=deposit`),
+          API.get(`/tenants?hostelId=${hostelId}`),
+          API.get(`/payments?hostelId=${hostelId}&type=deposit`),
         ]);
         const tData = tRes?.data?.data ?? tRes?.data ?? tRes ?? [];
         const tenants = Array.isArray(tData) ? tData : [];
@@ -760,10 +763,10 @@ export default function ReportsScreen({ navigation }) {
           );
 
         html = buildPageHtml({
-          pgName,
-          pgPhone,
-          pgEmail,
-          pgAddress,
+          hostelName,
+          hostelPhone,
+          hostelEmail,
+          hostelAddress,
           logoHtml,
           reportTitle: "Security Deposit Report",
           reportSubtitle: "Tenant Deposit Summary",
@@ -824,7 +827,7 @@ export default function ReportsScreen({ navigation }) {
     return (
       <AppLayout title="Reports" navigation={navigation}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
           <Text style={{ marginTop: 10 }}>Generating Report...</Text>
         </View>
       </AppLayout>
@@ -862,19 +865,28 @@ export default function ReportsScreen({ navigation }) {
 
         <Text style={styles.sectionTitle}>Generate Report</Text>
         {[
-          "Tenants",
-          "Rooms",
-          "Payments",
-          "Expenses",
-          "Profit",
-          "Security Deposit",
-        ].map((type) => (
+          { key: "Tenants", icon: "people-outline" },
+          { key: "Rooms", icon: "business-outline" },
+          { key: "Payments", icon: "card-outline" },
+          { key: "Expenses", icon: "receipt-outline" },
+          { key: "Profit", icon: "trending-up-outline" },
+          { key: "Security Deposit", icon: "shield-checkmark-outline" },
+        ].map(({ key: type, icon }) => (
           <TouchableOpacity
             key={type}
-            style={styles.button}
+            activeOpacity={0.85}
             onPress={() => generateReport(type)}
+            style={styles.buttonWrapper}
           >
-            <Text style={styles.buttonText}>{type} Report</Text>
+            <LinearGradient
+              colors={PRIMARY_GRADIENT}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.button}
+            >
+              <Ionicons name={icon} size={18} color="#fff" />
+              <Text style={styles.buttonText}>{type} Report</Text>
+            </LinearGradient>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -897,12 +909,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
   },
-  button: {
-    backgroundColor: "#1a1a4e",
-    padding: 16,
+  buttonWrapper: {
     borderRadius: 14,
     marginBottom: 12,
+    overflow: "hidden",
+  },
+  button: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
   },
   buttonText: { color: "#fff", fontWeight: "600", fontSize: 15 },
 });

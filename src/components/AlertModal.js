@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
   cancelButtonText: {
     fontWeight: "700",

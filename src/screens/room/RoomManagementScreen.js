@@ -14,7 +14,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
@@ -23,7 +23,7 @@ const F = {
   bold: { fontFamily: "Poppins_700Bold" },
 };
 
-const THEME = "#1a1a4e";
+const THEME = "#0c2461";
 
 export default function RoomManagementScreen({ navigation }) {
   const [rooms, setRooms] = useState([]);
@@ -38,12 +38,12 @@ export default function RoomManagementScreen({ navigation }) {
   const loadRooms = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
-      if (!pgId) {
+      const hostelId = await getHostelId();
+      if (!hostelId) {
         setRooms([]);
         return;
       }
-      const res = await API.get(`/rooms?pgId=${pgId}`);
+      const res = await API.get(`/rooms?hostelId=${hostelId}`);
       let roomsData = [];
       if (res?.data?.data && Array.isArray(res.data.data)) {
         roomsData = res.data.data;
@@ -94,7 +94,7 @@ export default function RoomManagementScreen({ navigation }) {
       case "Partial":
         return {
           bg: "#EFF6FF",
-          text: "#1D4ED8",
+          text: "#0c2461",
           icon: "ellipsis-horizontal-circle-outline",
         };
       default:
@@ -218,7 +218,7 @@ export default function RoomManagementScreen({ navigation }) {
           <StatCard
             value={partialRooms}
             label="Partial"
-            color="#1D4ED8"
+            color="#0c2461"
             bg="#EFF6FF"
           />
         </View>

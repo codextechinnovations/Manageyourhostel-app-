@@ -20,7 +20,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 
 const BankAccount = ({ navigation }) => {
     const [bankAccount, setBankAccount] = useState(null);
@@ -37,13 +37,13 @@ const BankAccount = ({ navigation }) => {
     const fetchBankAccount = async () => {
         try {
             setLoading(true);
-            const pgId = await getPgId();
-            if (!pgId) {
+            const hostelId = await getHostelId();
+            if (!hostelId) {
                 setLoading(false);
                 return;
             }
             
-            const res = await API.get(`/bank-accounts?pgId=${pgId}`);
+            const res = await API.get(`/bank-accounts?hostelId=${hostelId}`);
             let accountData = null;
             
             if (res && res.data && res.data.data) {
@@ -104,8 +104,8 @@ const BankAccount = ({ navigation }) => {
                     style: "destructive",
                     onPress: async () => {
                         try {
-                            const pgId = await getPgId();
-                            await API.delete(`/bank-account?pgId=${pgId}`);
+                            const hostelId = await getHostelId();
+                            await API.delete(`/bank-account?hostelId=${hostelId}`);
                             setBankAccount(null);
                         } catch (error) {
                             console.error("Delete failed:", error);
@@ -120,9 +120,9 @@ const BankAccount = ({ navigation }) => {
     const buildPdfHtml = (qrSrc) => {
         if (!bankAccount) return "<h1>No Bank Details</h1>";
 
-        const primary = "#1a1a4e";
-        const secondary = "#2d2d7e";
-        const accent = "#1e3a8a";
+        const primary = "#0c2461";
+        const secondary = "#0e7490";
+        const accent = "#0c2461";
 
         return `
       <!DOCTYPE html>
@@ -198,7 +198,7 @@ const BankAccount = ({ navigation }) => {
         <body>
           <h1>Bank Account Details</h1>
           <div class="card">
-            <div class="row"><span class="label">PG / Owner</span><span class="value">${bankAccount.pgName || bankAccount.pg_name || ""}</span></div>
+            <div class="row"><span class="label">Hostel / Owner</span><span class="value">${bankAccount.hostelName || bankAccount.hostel_name || ""}</span></div>
             <div class="row"><span class="label">Bank</span><span class="value">${bankAccount.bankName || bankAccount.bank_name || ""}</span></div>
             <div class="row"><span class="label">Branch</span><span class="value">${bankAccount.bankBranch || bankAccount.bank_branch || ""}</span></div>
             <div class="row"><span class="label">IFSC</span><span class="value">${bankAccount.ifscCode || bankAccount.ifsc_code || ""}</span></div>
@@ -255,7 +255,7 @@ const BankAccount = ({ navigation }) => {
                 hideBottom={true}
             >
                 <View style={styles.center}>
-                    <ActivityIndicator size="large" color="#1a1a4e" />
+                    <ActivityIndicator size="large" color="#0c2461" />
                 </View>
             </AppLayout>
         );
@@ -269,14 +269,14 @@ const BankAccount = ({ navigation }) => {
             hideBottom={true}
         >
             <View style={styles.container}>
-                <ScrollView style={styles.scroll} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
+                <ScrollView style={styles.scroll} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#0c2461"]} />}>
                     {bankAccount ? (
                         <View style={styles.card}>
                             <Text style={styles.cardTitle}>Bank Account Linked</Text>
 
                             <View style={styles.detailRow}>
-                                <Text style={styles.label}>PG / Owner</Text>
-                                <Text style={styles.value}>{bankAccount.pgName || bankAccount.pg_name}</Text>
+                                <Text style={styles.label}>Hostel / Owner</Text>
+                                <Text style={styles.value}>{bankAccount.hostelName || bankAccount.hostel_name}</Text>
                             </View>
 
                             {(bankAccount.bankName || bankAccount.bank_name) && (
@@ -354,10 +354,7 @@ const BankAccount = ({ navigation }) => {
                        
                         <TouchableOpacity style={styles.footerButton} onPress={handleSharePdf}>
                             <LinearGradient
-                                colors={["#1a1a4e", "#2d2d7e", "#1e3a8a"]}
-                                style={styles.footerGradient}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
+                                colors={["#0c2461", "#0e7490", "#0891b2"]}
                             >
                                 <Text style={styles.footerButtonText}>
                                     Share Bank Details PDF

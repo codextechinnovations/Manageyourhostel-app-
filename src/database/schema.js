@@ -81,9 +81,9 @@ export const createTables = () => {
     );
 
     -- ==============================
-    -- PG INFO TABLE (Future Ready)
+    -- Hostel INFO TABLE (Future Ready)
     -- ==============================
-    CREATE TABLE IF NOT EXISTS pg_info (
+    CREATE TABLE IF NOT EXISTS hostel_info (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT,
       owner_name TEXT,
@@ -92,7 +92,7 @@ export const createTables = () => {
     );
      CREATE TABLE IF NOT EXISTS bank_accounts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      pg_name TEXT NOT NULL,
+      hostel_name TEXT NOT NULL,
       ifsc_code TEXT,
       bank_name TEXT,
       bank_branch TEXT,

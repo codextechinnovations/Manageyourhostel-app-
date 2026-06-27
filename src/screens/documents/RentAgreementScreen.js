@@ -18,9 +18,9 @@ import { WebView } from "react-native-webview";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
-import { getPgLogoBase64, getLogoHtml } from "../../helper/logoHelper";
+import { getHostelLogoBase64, getLogoHtml } from "../../helper/logoHelper";
 
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
@@ -43,40 +43,40 @@ export default function RentAgreementScreen({ route, navigation }) {
   const [generating, setGenerating] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [htmlContent, setHtmlContent] = useState("");
-  const [pgName, setPgName] = useState("");
-  const [pgAddress, setPgAddress] = useState("");
+  const [hostelName, setHostelName] = useState("");
+  const [hostelAddress, setHostelAddress] = useState("");
   const [logoHtml, setLogoHtml] = useState("");
   const [ownerName, setOwnerName] = useState("");
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
+      const hostelId = await getHostelId();
       const owner = await AsyncStorage.getItem("owner");
       const parsedOwner = safeParse(owner, {});
-      const pgs = await AsyncStorage.getItem("pgs");
-      const parsedPgs = safeParse(pgs, []);
-      const currentPg = parsedPgs.find((p) => p._id === pgId) || parsedPgs[0];
+      const hostels = await AsyncStorage.getItem("hostels");
+      const parsedHostels = safeParse(hostels, []);
+      const currentHostel = parsedHostels.find((p) => p._id === hostelId) || parsedHostels[0];
 
-      const currentPgName = currentPg?.name || "";
-      const currentPgAddress = currentPg?.address || "";
+      const currentHostelName = currentHostel?.name || "";
+      const currentHostelAddress = currentHostel?.address || "";
       const currentOwnerName = parsedOwner?.name || "";
 
-      setPgName(currentPgName);
-      setPgAddress(currentPgAddress);
+      setHostelName(currentHostelName);
+      setHostelAddress(currentHostelAddress);
       setOwnerName(currentOwnerName);
 
-      const logoBase64 = await getPgLogoBase64(pgId);
+      const logoBase64 = await getHostelLogoBase64(hostelId);
       const currentLogoHtml = getLogoHtml(logoBase64, 44);
       setLogoHtml(currentLogoHtml);
 
-      if (!pgId) {
+      if (!hostelId) {
         setTenants([]);
         return;
       }
       const [tRes, rRes] = await Promise.all([
-        API.get(`/tenants?pgId=${pgId}`),
-        API.get(`/rooms?pgId=${pgId}`),
+        API.get(`/tenants?hostelId=${hostelId}`),
+        API.get(`/rooms?hostelId=${hostelId}`),
       ]);
 
       let tenantsData = [];
@@ -112,8 +112,8 @@ export default function RentAgreementScreen({ route, navigation }) {
           setSelectedTenant(matched);
           const html = buildHtml(
             matched,
-            currentPgName,
-            currentPgAddress,
+            currentHostelName,
+            currentHostelAddress,
             currentOwnerName,
             currentLogoHtml,
           );
@@ -221,12 +221,12 @@ export default function RentAgreementScreen({ route, navigation }) {
 
   const buildHtml = (
     tenant,
-    pgNameArg,
-    pgAddressArg,
+    hostelNameArg,
+    hostelAddressArg,
     ownerNameArg,
     logoHtmlArg,
   ) => {
-    const theme = "#1a1a4e";
+    const theme = "#0c2461";
     const themeLight = "#EEF2FF";
     const today = new Date();
     const todayStr = today.toLocaleDateString("en-IN", {
@@ -256,8 +256,8 @@ export default function RentAgreementScreen({ route, navigation }) {
     const deposit =
       tenant.securityDeposit || tenant.deposit || tenant.advanceAmount || 0;
     const tenantName = tenant.name || tenant.tenantName || "";
-    const pg = pgNameArg || pgName || "My PG";
-    const pgAddr = pgAddressArg || pgAddress || "";
+    const hostel = hostelNameArg || hostelName || "My Hostel";
+    const hostelAddr = hostelAddressArg || hostelAddress || "";
     const owner = ownerNameArg || ownerName || "";
     const logo = logoHtmlArg || logoHtml || "";
     const roomNo = tenant.roomNumber || tenant.room_number || "___";
@@ -399,19 +399,19 @@ export default function RentAgreementScreen({ route, navigation }) {
           <div class="top-bar-left">
             ${logo}
             <div>
-              <div class="top-bar-title">${pg}</div>
-              <div class="top-bar-sub">${pgAddr}</div>
+              <div class="top-bar-title">${hostel}</div>
+              <div class="top-bar-sub">${hostelAddr}</div>
             </div>
           </div>
         </div>
 
         <div class="page">
           <div class="doc-title">Rent Agreement &amp; Property Rules</div>
-          <div class="doc-subtitle">Generated via ManageYourPG App</div>
+          <div class="doc-subtitle">Generated via ManageYourHostel App</div>
 
           <div class="section">
             <div class="section-title">1. Renting Details</div>
-            <div class="field-row"><div class="field-label">Rented Property Address</div><div class="field-value">${pgAddr}</div></div>
+            <div class="field-row"><div class="field-label">Rented Property Address</div><div class="field-value">${hostelAddr}</div></div>
             <div class="field-row"><div class="field-label">Unit / Room No.</div><div class="field-value">${roomNo}</div></div>
             <div class="field-row"><div class="field-label">Room Sharing Type</div><div class="field-value">${sharing}</div></div>
             <div class="field-row"><div class="field-label">Agreement Duration</div><div class="field-value">${agreementMonths} months — from ${startDateStr} to ${endDateStr}</div></div>
@@ -424,7 +424,7 @@ export default function RentAgreementScreen({ route, navigation }) {
 
           <div class="section">
             <div class="section-title">2. Parties to the Agreement</div>
-            <p>This Leave and License Agreement is made and executed on <strong>${todayStr}</strong> between <strong>${owner || "____________________"}</strong>, residing at <strong>${pgAddr}</strong> (hereinafter the “Owner”),</p>
+            <p>This Leave and License Agreement is made and executed on <strong>${todayStr}</strong> between <strong>${owner || "____________________"}</strong>, residing at <strong>${hostelAddr}</strong> (hereinafter the “Owner”),</p>
             <p>AND</p>
             <p><strong>${tenantName}</strong>, holding ID/UID <strong>${aadhaar}</strong>, residing at <strong>${permanentAddress}</strong> (hereinafter the “Tenant”).</p>
             <p>The Owner and the Tenant may individually be referred to as a “Party” and collectively as the “Parties.”</p>
@@ -437,8 +437,8 @@ export default function RentAgreementScreen({ route, navigation }) {
             <div class="clause"><span class="clause-number">2.</span> The Tenant agrees to pay the Owner an aggregate monthly rent of <strong>₹${rent.toLocaleString("en-IN")}</strong> (the “Rent”), payable in advance for every month, on or before the <strong>${rentDueDay}${ordinalSuffix(rentDueDay)}</strong> of every month.</div>
             <div class="clause"><span class="clause-number">3.</span> The Tenant shall pay <strong>₹${deposit.toLocaleString("en-IN")}</strong> as an interest-free security deposit to the Owner, which shall be refunded on expiry of the Term after deducting any arrears on rent, electricity, repairs, or other dues.</div>
             <div class="clause"><span class="clause-number">4.</span> A minimum lock-in period of <strong>${lockIn} months</strong> is mandatory. In case of early vacating within the lock-in period, the Owner shall be entitled to forfeit a proportionate amount for the shortfall period from the Security Deposit.</div>
-            <div class="clause"><span class="clause-number">5.</span> The Tenant shall pay rent on time through the ManageYourPG Tenant App or by online transfer to the Owner's designated bank account, on or before the due date mentioned above.</div>
-            <div class="clause"><span class="clause-number">6.</span> The Owner may send rent reminders through the ManageYourPG App and WhatsApp. Payment receipts will be issued digitally through the app.</div>
+            <div class="clause"><span class="clause-number">5.</span> The Tenant shall pay rent on time through the ManageYourHostel Tenant App or by online transfer to the Owner's designated bank account, on or before the due date mentioned above.</div>
+            <div class="clause"><span class="clause-number">6.</span> The Owner may send rent reminders through the ManageYourHostel App and WhatsApp. Payment receipts will be issued digitally through the app.</div>
             <div class="clause"><span class="clause-number">7.</span> The Tenant shall use the Said Premises only for residential purposes for self, and not for any other purpose.</div>
             <div class="clause"><span class="clause-number">8.</span> The Tenant shall not sublet the Said Premises, or any portion thereof, to any other person under any circumstances.</div>
             <div class="clause"><span class="clause-number">9.</span> One set of original keys has been handed over to the Tenant. If any key is lost, the Tenant shall bear the cost of replacement, either directly or by deduction from the Security Deposit.</div>
@@ -456,7 +456,7 @@ export default function RentAgreementScreen({ route, navigation }) {
           </div>
 
           <div class="section">
-            <div class="section-title">4. Annexure 1 — Tasks via ManageYourPG App</div>
+            <div class="section-title">4. Annexure 1 — Tasks via ManageYourHostel App</div>
             <p style="font-weight:600; margin:10px 0 6px;">Tenant KYC</p>
             <ul class="annexure-list">
               <li>To complete Background Screening, the Joining Form, the Rent Agreement, and Police Verification as required by applicable tenancy regulations, the Tenant must submit complete details and a Government ID through the app's check-in link within 24 hours of the Joining Date.</li>
@@ -464,10 +464,10 @@ export default function RentAgreementScreen({ route, navigation }) {
             </ul>
             <p style="font-weight:600; margin:10px 0 6px;">Payments</p>
             <ul class="annexure-list">
-              <li>All dues — rent, electricity, water, and maintenance — will be shown in real time on the ManageYourPG Tenant App.</li>
+              <li>All dues — rent, electricity, water, and maintenance — will be shown in real time on the ManageYourHostel Tenant App.</li>
               <li>The Tenant shall make payments only through the payment link shared on WhatsApp, the Tenant App, or the official payment QR code.</li>
               <li>Supported payment methods include UPI (Paytm, PhonePe, GPay, BHIM), NEFT/RTGS, and credit/debit cards.</li>
-              <li>Cash payments are accepted only through the in-app “Cash via OTP” method, paid to the authorized rent collector list for ${pg}.</li>
+              <li>Cash payments are accepted only through the in-app “Cash via OTP” method, paid to the authorized rent collector list for ${hostel}.</li>
               <li>A digital payment receipt will be issued automatically via WhatsApp, email, and the Tenant App.</li>
             </ul>
             <p style="font-weight:600; margin:10px 0 6px;">Food Menu</p>
@@ -541,11 +541,11 @@ export default function RentAgreementScreen({ route, navigation }) {
             </div>
           </div>
 
-          <div class="footer-note">Generated via ManageYourPG App</div>
+          <div class="footer-note">Generated via ManageYourHostel App</div>
         </div>
 
         <div class="bottom-footer">
-          ${pg} &nbsp;|&nbsp; ${pgAddr}
+          ${hostel} &nbsp;|&nbsp; ${hostelAddr}
         </div>
       </body>
       </html>
@@ -557,8 +557,8 @@ export default function RentAgreementScreen({ route, navigation }) {
     setShowDropdown(false);
     const html = buildHtml(
       tenant,
-      pgName,
-      pgAddress,
+      hostelName,
+      hostelAddress,
       ownerName,
       logoHtml,
     );
@@ -589,7 +589,7 @@ export default function RentAgreementScreen({ route, navigation }) {
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
         >
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -618,7 +618,7 @@ export default function RentAgreementScreen({ route, navigation }) {
               <Ionicons
                 name={showFloorDropdown ? "chevron-up" : "chevron-down"}
                 size={18}
-                color="#1a1a4e"
+                color="#0c2461"
               />
             </TouchableOpacity>
 
@@ -673,7 +673,7 @@ export default function RentAgreementScreen({ route, navigation }) {
               <Ionicons
                 name={showRoomDropdown ? "chevron-up" : "chevron-down"}
                 size={18}
-                color="#1a1a4e"
+                color="#0c2461"
               />
             </TouchableOpacity>
 
@@ -739,7 +739,7 @@ export default function RentAgreementScreen({ route, navigation }) {
                   <View
                     style={[
                       styles.selectedTenantAvatar,
-                      { backgroundColor: "#1a1a4e" },
+                      { backgroundColor: "#0c2461" },
                     ]}
                   >
                     <Text style={styles.selectedTenantAvatarText}>
@@ -759,7 +759,7 @@ export default function RentAgreementScreen({ route, navigation }) {
             <Ionicons
               name={showDropdown ? "chevron-up" : "chevron-down"}
               size={18}
-              color="#1a1a4e"
+              color="#0c2461"
             />
           </TouchableOpacity>
 
@@ -796,7 +796,7 @@ export default function RentAgreementScreen({ route, navigation }) {
                         <View
                           style={[
                             styles.dropdownTenantAvatar,
-                            { backgroundColor: "#1a1a4e" },
+                            { backgroundColor: "#0c2461" },
                           ]}
                         >
                           <Text style={styles.dropdownTenantAvatarText}>
@@ -826,7 +826,7 @@ export default function RentAgreementScreen({ route, navigation }) {
 
         {generating && (
           <View style={styles.loaderBox}>
-            <ActivityIndicator size="large" color="#1a1a4e" />
+            <ActivityIndicator size="large" color="#0c2461" />
             <Text style={[styles.loaderText, F.medium]}>
               Generating agreement...
             </Text>
@@ -936,7 +936,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   dropdownItemTextActive: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontWeight: "700",
   },
   dropdownTenantPhoto: {
@@ -1007,7 +1007,7 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
   downloadBtn: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",

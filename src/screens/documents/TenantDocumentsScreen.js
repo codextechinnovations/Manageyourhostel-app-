@@ -26,7 +26,7 @@ const DOCUMENT_TYPES = [
     label: "Rent Agreement",
     icon: "document-text-outline",
     screen: "RentAgreement",
-    color: "#1a1a4e",
+    color: "#0c2461",
     bg: "#E0E7FF",
   },
   {
@@ -34,7 +34,7 @@ const DOCUMENT_TYPES = [
     label: "ID Card",
     icon: "id-card-outline",
     screen: "IdCardGenerator",
-    color: "#1a1a4e",
+    color: "#0c2461",
     bg: "#E0E7FF",
   },
   {
@@ -42,7 +42,7 @@ const DOCUMENT_TYPES = [
     label: "Application Form",
     icon: "newspaper-outline",
     screen: "TenantApplicationForm",
-    color: "#1a1a4e",
+    color: "#0c2461",
     bg: "#E0E7FF",
   },
 ];
@@ -108,7 +108,7 @@ export default function TenantDocumentsScreen({ navigation }) {
       activeOpacity={0.8}
     >
       <View style={styles.tenantAvatar}>
-        <Ionicons name="person-outline" size={20} color="#1a1a4e" />
+        <Ionicons name="person-outline" size={20} color="#0c2461" />
       </View>
       <View style={styles.tenantItemContent}>
         <Text style={[styles.tenantItemName, F.semibold]} numberOfLines={1}>
@@ -161,7 +161,7 @@ export default function TenantDocumentsScreen({ navigation }) {
 
         {loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color="#1a1a4e" />
+            <ActivityIndicator size="large" color="#0c2461" />
             <Text style={[styles.loadingText, F.medium]}>Loading tenants...</Text>
           </View>
         ) : (

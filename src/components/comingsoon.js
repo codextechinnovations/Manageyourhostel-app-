@@ -40,7 +40,7 @@ const ComingSoonScreen = ({ navigation, route }) => {
 
   return (
     <LinearGradient
-      colors={['#1a1a4e', '#2d2d7e', '#1e3a8a']}
+      colors={['#0c2461', '#0e7490', '#0c2461']}
       style={styles.gradient}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}

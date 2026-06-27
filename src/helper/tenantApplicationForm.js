@@ -51,19 +51,19 @@ export const fetchApplicationFormPhotos = async (t) => {
   return { tenantPhotoBase64, aadhaarPhotoBase64 };
 };
 
-export const buildApplicationFormHtml = (t, photos = {}, pgInfo = {}, logoHtml = "") => {
-  const pg = pgInfo || {};
-  const pgName = pg.name || "Your PG";
-  const pgAddress = pg.address || "Address Line, City, State";
-  const pgPhone = pg.phone || "+91 XXXXX XXXXX";
-  const pgEmail = pg.email || "pg@email.com";
+export const buildApplicationFormHtml = (t, photos = {}, hostelInfo = {}, logoHtml = "") => {
+  const hostel = hostelInfo || {};
+  const hostelName = hostel.name || "Your Hostel";
+  const hostelAddress = hostel.address || "Address Line, City, State";
+  const hostelPhone = hostel.phone || "+91 XXXXX XXXXX";
+  const hostelEmail = hostel.email || "hostel@email.com";
   const joiningDate = formatAppDate(
     t.createdAt || t.joiningDate || t.checkInDate,
   );
   const joiningTime = formatAppTime(
     t.createdAt || t.joiningDate || t.checkInDate,
   );
-  const refNo = `PG-CIF-${String(t._id || t.id || "")
+  const refNo = `Hostel-CIF-${String(t._id || t.id || "")
     .slice(-6)
     .toUpperCase()}`;
   const aadhaar = t.aadhaar || t.aadharNumber || "";
@@ -107,7 +107,7 @@ export const buildApplicationFormHtml = (t, photos = {}, pgInfo = {}, logoHtml =
 body {
   font-family: 'Helvetica', Arial, sans-serif;
   font-size: 11px;
-  color: #1a1a2e;
+  color: #0c2461;
   background: #fff;
 }
 .page {
@@ -133,7 +133,7 @@ body {
   letter-spacing: 4px;
 }
 .header {
-  background: #1a1a4e;
+  background: #0c2461;
   padding: 18px 24px 14px;
   display: flex;
   align-items: center;
@@ -142,8 +142,8 @@ body {
   z-index: 1;
 }
 .header-left { display: flex; align-items: center; gap: 14px; }
-.pg-name { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.3px; margin-bottom: 3px; }
-.pg-meta { font-size: 9px; color: rgba(255,255,255,0.65); line-height: 1.6; }
+.hostel-name { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.3px; margin-bottom: 3px; }
+.hostel-meta { font-size: 9px; color: rgba(255,255,255,0.65); line-height: 1.6; }
 .header-right { text-align: right; color: rgba(255,255,255,0.9); }
 .form-title { font-size: 13px; font-weight: 700; color: #fff; }
 .form-subtitle { font-size: 9px; color: rgba(255,255,255,0.6); margin-top: 2px; }
@@ -161,7 +161,7 @@ body {
 }
 .meta-item { display: flex; align-items: center; gap: 5px; }
 .meta-label { color: #64748b; font-weight: 500; }
-.meta-value { color: #1a1a2e; font-weight: 700; }
+.meta-value { color: #0c2461; font-weight: 700; }
 .meta-bar-right { margin-left: auto; color: #64748b; font-size: 9px; font-style: italic; }
 .body { padding: 16px 24px; position: relative; z-index: 1; }
 .section { margin-bottom: 14px; }
@@ -176,14 +176,14 @@ body {
 .section-number {
   width: 20px; height: 20px;
   border-radius: 6px;
-  background: #1a1a4e;
+  background: #0c2461;
   color: #fff;
   font-size: 10px;
   font-weight: 700;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
-.section-title { font-size: 11px; font-weight: 700; color: #1a1a2e; letter-spacing: 0.3px; text-transform: uppercase; }
+.section-title { font-size: 11px; font-weight: 700; color: #0c2461; letter-spacing: 0.3px; text-transform: uppercase; }
 .grid { display: grid; gap: 8px; }
 .grid-2 { grid-template-columns: 1fr 1fr; }
 .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
@@ -193,7 +193,7 @@ body {
 .field.span-3 { grid-column: span 3; }
 .field-label { font-size: 8.5px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
 .field-label .req { color: #ef4444; }
-.field-value { font-size: 11px; font-weight: 500; color: #1a1a2e; border-bottom: 1px solid #cbd5e1; padding: 4px 0 3px; min-height: 22px; line-height: 1.3; }
+.field-value { font-size: 11px; font-weight: 500; color: #0c2461; border-bottom: 1px solid #cbd5e1; padding: 4px 0 3px; min-height: 22px; line-height: 1.3; }
 .field-value.empty { color: #94a3b8; font-style: italic; font-weight: 400; }
 .field-value.highlighted { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 5px; padding: 4px 8px; color: #1e40af; font-weight: 600; }
 .photo-area { display: flex; justify-content: flex-end; margin-bottom: -10px; margin-top: -4px; }
@@ -234,13 +234,13 @@ body {
 .checklist { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px; }
 .check-item { display: flex; align-items: center; gap: 7px; padding: 5px 8px; background: #f8faff; border: 0.5px solid #e2e8f0; border-radius: 6px; font-size: 9.5px; color: #374151; }
 .check-box { width: 14px; height: 14px; border: 1.5px solid #cbd5e1; border-radius: 3px; flex-shrink: 0; background: #fff; }
-.declaration { background: #f8faff; border: 0.5px solid #bfdbfe; border-left: 3px solid #2d2d7e; border-radius: 0 6px 6px 0; padding: 10px 12px; font-size: 9.5px; color: #374151; line-height: 1.6; margin: 12px 0 14px; }
+.declaration { background: #f8faff; border: 0.5px solid #bfdbfe; border-left: 3px solid #0e7490; border-radius: 0 6px 6px 0; padding: 10px 12px; font-size: 9.5px; color: #374151; line-height: 1.6; margin: 12px 0 14px; }
 .sig-row { display: flex; justify-content: space-between; margin-top: 10px; gap: 20px; }
 .sig-block { flex: 1; text-align: center; }
 .sig-line { border-top: 1px solid #94a3b8; margin-top: 30px; padding-top: 5px; font-size: 9px; color: #64748b; font-weight: 500; }
 .sig-sub { font-size: 8.5px; color: #94a3b8; margin-top: 2px; }
 .page-footer {
-  background: #1a1a2e;
+  background: #0c2461;
   padding: 7px 24px;
   display: flex;
   justify-content: space-between;
@@ -254,8 +254,8 @@ body {
 .terms-intro { background: #eff6ff; border: 0.5px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; font-size: 9.5px; color: #1e40af; margin-bottom: 14px; font-style: italic; }
 .terms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
 .term-item { padding: 8px 0; border-bottom: 0.5px solid #f1f5f9; }
-.term-title { font-size: 10px; font-weight: 700; color: #1a1a2e; margin-bottom: 3px; display: flex; align-items: baseline; gap: 5px; }
-.term-num { font-size: 8px; font-weight: 700; color: #fff; background: #1a1a4e; border-radius: 3px; padding: 1px 5px; flex-shrink: 0; }
+.term-title { font-size: 10px; font-weight: 700; color: #0c2461; margin-bottom: 3px; display: flex; align-items: baseline; gap: 5px; }
+.term-num { font-size: 8px; font-weight: 700; color: #fff; background: #0c2461; border-radius: 3px; padding: 1px 5px; flex-shrink: 0; }
 .term-text { font-size: 9px; color: #475569; line-height: 1.6; }
 .tenant-ack { background: #f8faff; border: 0.5px solid #bfdbfe; border-left: 3px solid #22c55e; border-radius: 0 6px 6px 0; padding: 10px 12px; font-size: 9.5px; color: #374151; line-height: 1.6; margin: 14px 0; }
 </style>
@@ -267,9 +267,9 @@ body {
   <div class="header">
     <div class="header-left">
       ${logoHtml}
-      <div class="pg-details">
-        <div class="pg-name">${pgName}</div>
-        <div class="pg-meta">${pgAddress}<br/>Ph: ${pgPhone} &nbsp;|&nbsp; ${pgEmail}</div>
+      <div class="hostel-details">
+        <div class="hostel-name">${hostelName}</div>
+        <div class="hostel-meta">${hostelAddress}<br/>Ph: ${hostelPhone} &nbsp;|&nbsp; ${hostelEmail}</div>
       </div>
     </div>
     <div class="header-right">
@@ -283,7 +283,7 @@ body {
     <div class="meta-item"><span class="meta-label">CHECK-IN DATE:</span><span class="meta-value">${joiningDate}</span></div>
     <div class="meta-item"><span class="meta-label">CHECK-IN TIME:</span><span class="meta-value">${joiningTime}</span></div>
     <div class="meta-item"><span class="meta-label">STATUS:</span><span class="status-badge ${(t.status || "").toUpperCase() === "APPROVED" ? "status-approved" : "status-pending"}">● ${(t.status || "PENDING").toUpperCase()}</span></div>
-    <div class="meta-bar-right">Page 1 of 2 &nbsp;|&nbsp; Confidential — For internal PG records only</div>
+    <div class="meta-bar-right">Page 1 of 2 &nbsp;|&nbsp; Confidential — For internal Hostel records only</div>
   </div>
 
   <div class="body">
@@ -369,7 +369,7 @@ body {
       <div class="section-header"><div class="section-number">6</div><div class="section-title">Declaration &amp; Signatures</div></div>
       <div class="declaration">
         I declare that all information provided above is true and complete. I agree to abide by the rules
-        and regulations of this PG accommodation. I understand that misrepresentation may lead to immediate
+        and regulations of this Hostel accommodation. I understand that misrepresentation may lead to immediate
         termination of tenancy without refund of deposit. Signing this form confirms acceptance of all
         Terms &amp; Conditions on Page 2.
       </div>
@@ -383,7 +383,7 @@ body {
 
   <div class="page-footer">
     <div class="footer-left">Powered by Codex Tech Innovations &amp; Consultants LLP</div>
-    <div class="footer-center">${pgName} — PG Management Platform</div>
+    <div class="footer-center">${hostelName} — Hostel Management Platform</div>
     <div class="footer-right">Page 1 of 2 &nbsp;|&nbsp; ${refNo}</div>
   </div>
 </div>
@@ -393,9 +393,9 @@ body {
   <div class="header">
     <div class="header-left">
       ${logoHtml}
-      <div class="pg-details">
-        <div class="pg-name">${pgName}</div>
-        <div class="pg-meta">${pgAddress}<br/>Ph: ${pgPhone} &nbsp;|&nbsp; ${pgEmail}</div>
+      <div class="hostel-details">
+        <div class="hostel-name">${hostelName}</div>
+        <div class="hostel-meta">${hostelAddress}<br/>Ph: ${hostelPhone} &nbsp;|&nbsp; ${hostelEmail}</div>
       </div>
     </div>
     <div class="header-right">
@@ -408,7 +408,7 @@ body {
     <div class="meta-item"><span class="meta-label">REF NO:</span><span class="meta-value">${refNo}</span></div>
     <div class="meta-item"><span class="meta-label">CHECK-IN DATE:</span><span class="meta-value">${joiningDate}</span></div>
     <div class="meta-item"><span class="meta-label">TENANT:</span><span class="meta-value">${t.name || "—"}</span></div>
-    <div class="meta-bar-right">Page 2 of 2 &nbsp;|&nbsp; Confidential — For internal PG records only</div>
+    <div class="meta-bar-right">Page 2 of 2 &nbsp;|&nbsp; Confidential — For internal Hostel records only</div>
   </div>
 
   <div class="terms-body">
@@ -422,7 +422,7 @@ body {
       <div class="term-item"><div class="term-title"><span class="term-num">4</span> Check-In &amp; Check-Out Timings</div><div class="term-text">Standard check-in: 10:00 AM – 8:00 PM. Check-out: before 12:00 noon. Early check-in or late check-out requires prior written approval and may attract additional charges.</div></div>
       <div class="term-item"><div class="term-title"><span class="term-num">5</span> House Rules &amp; Conduct</div><div class="term-text">Residents must maintain decorum and respect for co-residents and staff. Noise must be minimal between 10:00 PM and 7:00 AM. Smoking, alcohol, and prohibited substances are strictly not allowed.</div></div>
       <div class="term-item"><div class="term-title"><span class="term-num">6</span> Visitors &amp; Guests</div><div class="term-text">Visitors are permitted only in designated common areas and must register at reception. No overnight guests without prior written approval from management. Residents are fully responsible for guest behaviour.</div></div>
-      <div class="term-item"><div class="term-title"><span class="term-num">7</span> Maintenance &amp; Property Care</div><div class="term-text">Damage beyond normal wear and tear will be charged to the resident. Maintenance requests must be submitted via the PG app or in writing. No alterations or modifications without written consent.</div></div>
+      <div class="term-item"><div class="term-title"><span class="term-num">7</span> Maintenance &amp; Property Care</div><div class="term-text">Damage beyond normal wear and tear will be charged to the resident. Maintenance requests must be submitted via the Hostel app or in writing. No alterations or modifications without written consent.</div></div>
       <div class="term-item"><div class="term-title"><span class="term-num">8</span> Privacy &amp; Safety</div><div class="term-text">Management may inspect rooms with 24-hour prior notice. Emergency entry may occur without notice. Tampering with CCTV, security systems, or fire safety equipment is strictly prohibited.</div></div>
       <div class="term-item"><div class="term-title"><span class="term-num">9</span> Utilities &amp; Amenities</div><div class="term-text">Electricity, water, and WiFi are subject to fair usage policies. Excess usage will be billed at actuals. Management may revise utility inclusions with 30 days' prior notice.</div></div>
       <div class="term-item"><div class="term-title"><span class="term-num">10</span> Liability &amp; Governing Law</div><div class="term-text">Management is not liable for loss or theft of personal belongings. These terms are governed by Indian law. Disputes shall be resolved through mutual discussion or arbitration under the Arbitration and Conciliation Act, 1996.</div></div>
@@ -431,7 +431,7 @@ body {
     <div class="tenant-ack">
       I have read, understood, and agree to abide by all Terms &amp; Conditions stated above. I acknowledge that
       violation of any clause may result in termination of tenancy and / or forfeiture of the security deposit
-      as deemed appropriate by the PG management.
+      as deemed appropriate by the Hostel management.
     </div>
 
     <div class="sig-row">
@@ -442,7 +442,7 @@ body {
 
   <div class="page-footer">
     <div class="footer-left">Powered by Codex Tech Innovations &amp; Consultants LLP</div>
-    <div class="footer-center">${pgName} — PG Management Platform</div>
+    <div class="footer-center">${hostelName} — Hostel Management Platform</div>
     <div class="footer-right">Page 2 of 2 &nbsp;|&nbsp; ${refNo}</div>
   </div>
 </div>

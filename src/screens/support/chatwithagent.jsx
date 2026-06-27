@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
 
   userMsg: {
     alignSelf: "flex-end",
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
   },
 
   agentMsg: {

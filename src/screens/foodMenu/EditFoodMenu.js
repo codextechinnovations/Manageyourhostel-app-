@@ -11,7 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -70,15 +70,15 @@ export default function EditFoodMenuScreen({ navigation, route }) {
   const saveMenu = async () => {
     try {
       setSaving(true);
-      const pgId = await getPgId();
-      if (!pgId) {
-        showAlert("Error", "PG not selected");
+      const hostelId = await getHostelId();
+      if (!hostelId) {
+        showAlert("Error", "Hostel not selected");
         setSaving(false);
         return;
       }
 
       await API.post("/food-menu/bulk", {
-        pgId,
+        hostelId,
         menu,
       });
 
@@ -103,7 +103,7 @@ export default function EditFoodMenuScreen({ navigation, route }) {
         {DAYS.map((day) => (
           <View key={day} style={styles.dayCard}>
             <View style={styles.dayHeader}>
-              <Ionicons name="calendar-outline" size={16} color="#1a1a4e" />
+              <Ionicons name="calendar-outline" size={16} color="#0c2461" />
               <Text style={[styles.dayName, F.bold]}>{day}</Text>
             </View>
             <MealInput
@@ -125,20 +125,27 @@ export default function EditFoodMenuScreen({ navigation, route }) {
               title="Dinner"
               value={menu[day].dinner}
               onChange={(v) => updateMeal(day, "dinner", v)}
-              color="#1a1a4e"
+              color="#0c2461"
             />
           </View>
         ))}
 
-        <TouchableOpacity style={styles.saveBtn} onPress={saveMenu} disabled={saving} activeOpacity={0.85}>
-          {saving ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="save-outline" size={18} color="#fff" />
-              <Text style={[styles.saveBtnText, F.semibold]}>Save Menu</Text>
-            </>
-          )}
+        <TouchableOpacity onPress={saveMenu} disabled={saving} activeOpacity={0.85}>
+          <LinearGradient
+            colors={PRIMARY_GRADIENT}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.saveBtn}
+          >
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="save-outline" size={18} color="#fff" />
+                <Text style={[styles.saveBtnText, F.semibold]}>Save Menu</Text>
+              </>
+            )}
+          </LinearGradient>
         </TouchableOpacity>
 
         <View style={{ height: 24 }} />
@@ -221,7 +228,6 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   saveBtn: {
-    backgroundColor: "#1a1a4e",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

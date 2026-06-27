@@ -21,9 +21,9 @@ import { Linking, Share } from "react-native";
 import AppLayout from "../../layout/AppLayout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
-import { getPgLogoBase64, getLogoHtml } from "../../helper/logoHelper";
+import { getHostelLogoBase64, getLogoHtml } from "../../helper/logoHelper";
 
 const MONTHS = [
   "Jan",
@@ -63,10 +63,10 @@ const getInitials = (name = "") =>
     .join("");
 
 const AVATAR_COLORS = [
-  "#1a1a4e",
+  "#0c2461",
   "#10B981",
   "#F59E0B",
-  "#8B5CF6",
+  "#0c2461",
   "#EF4444",
   "#EC4899",
   "#14B8A6",
@@ -170,8 +170,8 @@ const numberToWords = (amount) => {
 export default function PaymentsScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState("Payments");
   const [search, setSearch] = useState("");
-  const [pgName, setPgName] = useState("");
-  const [pgAddress, setPgAddress] = useState("");
+  const [hostelName, setHostelName] = useState("");
+  const [hostelAddress, setHostelAddress] = useState("");
   const [logoHtml, setLogoHtml] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
@@ -203,19 +203,19 @@ export default function PaymentsScreen({ navigation }) {
   const onRefresh = async () => {
     setRefreshing(true);
     await loadData();
-    await loadPGName();
+    await loadHostelName();
     setRefreshing(false);
   };
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
-      if (!pgId) {
+      const hostelId = await getHostelId();
+      if (!hostelId) {
         setLoading(false);
         return;
       }
-      let url = `/payments/summary?pgId=${pgId}&month=${selectedMonth}&year=${selectedYear}`;
+      let url = `/payments/summary?hostelId=${hostelId}&month=${selectedMonth}&year=${selectedYear}`;
       if (stayFilter !== "All") {
         const typeParam = stayFilter === "Daily Stay" ? "daily" : "monthly";
         url += `&stayType=${typeParam}`;
@@ -239,19 +239,19 @@ export default function PaymentsScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       loadData();
-      loadPGName();
+      loadHostelName();
     }, [selectedMonth, selectedYear, stayFilter]),
   );
 
-  const loadPGName = async () => {
-    const storedName = await AsyncStorage.getItem("pgs");
-    const pgId = await getPgId();
+  const loadHostelName = async () => {
+    const storedName = await AsyncStorage.getItem("hostels");
+    const hostelId = await getHostelId();
     if (storedName) {
-      const pgs = safeParse(storedName, []);
-      setPgAddress(pgs[0]?.address || "");
-      setPgName(pgs[0]?.name || "My PG");
+      const hostels = safeParse(storedName, []);
+      setHostelAddress(hostels[0]?.address || "");
+      setHostelName(hostels[0]?.name || "My Hostel");
     }
-    const logoBase64 = await getPgLogoBase64(pgId);
+    const logoBase64 = await getHostelLogoBase64(hostelId);
     setLogoHtml(getLogoHtml(logoBase64, 44));
   };
 
@@ -291,8 +291,8 @@ export default function PaymentsScreen({ navigation }) {
     setReminderModal(true);
     setReminderLoading(true);
     try {
-      const pgId = await getPgId();
-      const res = await API.get(`/bank-accounts?pgId=${pgId}`);
+      const hostelId = await getHostelId();
+      const res = await API.get(`/bank-accounts?hostelId=${hostelId}`);
       let data = res?.data?.data || res?.data || null;
 
       // If QR is saved as a local file URI, upload it to S3 so it can be shared
@@ -314,12 +314,12 @@ export default function PaymentsScreen({ navigation }) {
             encoding: FileSystem.EncodingType.Base64,
           });
           const ext = data.qrCode.split("?")[0].split(".").pop()?.toLowerCase() || "png";
-          const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png";
+          const mime = ext === "jhostel" || ext === "jpeg" ? "image/jpeg" : "image/png";
           const qrBase64 = `data:${mime};base64,${base64}`;
           const uploadRes = await API.post("/bank-accounts/upload-qr", {
             qrCode: qrBase64,
             bankAccountId: data._id || data.id,
-            pgId,
+            hostelId,
           });
           const s3Url = uploadRes?.data?.qrCode || uploadRes?.data?.data?.qrCode;
           if (s3Url) {
@@ -348,7 +348,7 @@ export default function PaymentsScreen({ navigation }) {
 
   const getReminderMessage = (tenant) => {
     const amount = tenant.balance || 0;
-    return `Hey ${tenant.name || tenant.tenantName || "Tenant"}!\n\nPlease pay your dues of ₹ ${amount.toLocaleString("en-IN")}/-.\n\nRegards,\n${pgName || "Your PG"}\npowered by GetYourStay.in`;
+    return `Hey ${tenant.name || tenant.tenantName || "Tenant"}!\n\nPlease pay your dues of ₹ ${amount.toLocaleString("en-IN")}/-.\n\nRegards,\n${hostelName || "Your Hostel"}\npowered by GetYourStay.in`;
   };
 
   const isCloudUrl = (url) => {
@@ -416,8 +416,8 @@ export default function PaymentsScreen({ navigation }) {
     if (qrUrl) {
       try {
         const extension = qrUrl.split("?")[0].split(".").pop()?.toLowerCase() || "png";
-        const mimeType = extension === "jpg" || extension === "jpeg" ? "image/jpeg" : "image/png";
-        const localUri = FileSystem.cacheDirectory + `reminder_qr_${Date.now()}.${extension === "jpg" ? "jpg" : "png"}`;
+        const mimeType = extension === "jhostel" || extension === "jpeg" ? "image/jpeg" : "image/png";
+        const localUri = FileSystem.cacheDirectory + `reminder_qr_${Date.now()}.${extension === "jhostel" ? "jhostel" : "png"}`;
         await FileSystem.downloadAsync(qrUrl, localUri);
         await Sharing.shareAsync(localUri, {
           mimeType,
@@ -480,7 +480,7 @@ export default function PaymentsScreen({ navigation }) {
   ).length;
 
   const exportReport = async () => {
-    const theme = "#1a1a4e";
+    const theme = "#0c2461";
     const themeLight = "#EEF2FF";
     const today = new Date().toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -634,8 +634,8 @@ export default function PaymentsScreen({ navigation }) {
         <div class="top-bar">
           ${logoHtml}
           <div>
-            <div class="top-bar-title">${pgName || "My PG"}</div>
-            <div class="top-bar-sub">${pgAddress || ""}</div>
+            <div class="top-bar-title">${hostelName || "My Hostel"}</div>
+            <div class="top-bar-sub">${hostelAddress || ""}</div>
           </div>
         </div>
 
@@ -694,7 +694,7 @@ export default function PaymentsScreen({ navigation }) {
         </div>
 
         <div class="bottom-footer">
-          ${pgName || "My PG"} &nbsp;|&nbsp; ${pgAddress || ""} &nbsp;|&nbsp; Generated via ManageYourPG App
+          ${hostelName || "My Hostel"} &nbsp;|&nbsp; ${hostelAddress || ""} &nbsp;|&nbsp; Generated via ManageYourHostel App
         </div>
       </body>
       </html>`;
@@ -753,7 +753,7 @@ export default function PaymentsScreen({ navigation }) {
 
           /* ── DIGITAL BANNER ── */
           .digital-banner {
-            background: #1a1a4e;
+            background: #0c2461;
             color: #fff;
             text-align: center;
             padding: 8px 16px;
@@ -773,12 +773,12 @@ export default function PaymentsScreen({ navigation }) {
           .header {
             text-align: center;
             padding: 20px 16px 14px;
-            border-bottom: 3px solid #1a1a4e;
+            border-bottom: 3px solid #0c2461;
             margin-bottom: 16px;
           }
-          .pg-logo-box {
+          .hostel-logo-box {
             width: 54px; height: 54px;
-            background: #1a1a4e;
+            background: #0c2461;
             color: #fff;
             font-size: 28px;
             font-weight: 900;
@@ -788,15 +788,15 @@ export default function PaymentsScreen({ navigation }) {
             justify-content: center;
             margin-bottom: 10px;
           }
-          .pg-name {
+          .hostel-name {
             font-size: 22px;
             font-weight: 800;
-            color: #1a1a4e;
+            color: #0c2461;
             letter-spacing: 2px;
             text-transform: uppercase;
             margin-bottom: 3px;
           }
-          .pg-tagline {
+          .hostel-tagline {
             font-size: 10px;
             color: #6b7280;
             letter-spacing: 1.5px;
@@ -858,17 +858,17 @@ export default function PaymentsScreen({ navigation }) {
           .section-label {
             font-size: 11px;
             font-weight: 800;
-            color: #1a1a4e;
+            color: #0c2461;
             letter-spacing: 1.5px;
             text-transform: uppercase;
-            border-left: 4px solid #1a1a4e;
+            border-left: 4px solid #0c2461;
             padding-left: 8px;
             margin-bottom: 8px;
           }
 
           /* ── TABLE ── */
           table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
-          thead tr { background: #1a1a4e; }
+          thead tr { background: #0c2461; }
           thead th {
             color: #fff;
             text-align: left;
@@ -956,13 +956,13 @@ export default function PaymentsScreen({ navigation }) {
           .digital-seal { text-align: center; margin-bottom: 14px; }
           .seal-box {
             display: inline-block;
-            border: 2px solid #1a1a4e;
+            border: 2px solid #0c2461;
             border-radius: 8px;
             padding: 8px 24px;
             background: #f0f4ff;
           }
           .seal-top { font-size: 9px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 1.5px; }
-          .seal-name { font-size: 14px; font-weight: 900; color: #1a1a4e; margin: 2px 0; }
+          .seal-name { font-size: 14px; font-weight: 900; color: #0c2461; margin: 2px 0; }
           .seal-verified { font-size: 10px; font-weight: 700; color: #16a34a; letter-spacing: 0.5px; }
 
           /* ── PAGE FOOTER ── */
@@ -987,8 +987,8 @@ export default function PaymentsScreen({ navigation }) {
         <!-- HEADER -->
         <div class="header">
           <div style="margin-bottom:10px;">${logoHtml}</div>
-          <div class="pg-name">${pgName || "My PG"}</div>
-          <div class="pg-tagline">Premium Paying Guest Accommodation</div>
+          <div class="hostel-name">${hostelName || "My Hostel"}</div>
+          <div class="hostel-tagline">Premium Hostel Accommodation</div>
           <div class="receipt-title">Payment Receipt</div>
         </div>
 
@@ -1082,7 +1082,7 @@ export default function PaymentsScreen({ navigation }) {
 
         <!-- QUERIES -->
         <div class="queries-line">
-          For any queries, contact us at ${pgAddress || "the PG premises"}.
+          For any queries, contact us at ${hostelAddress || "the Hostel premises"}.
         </div>
 
         <!-- SIGNATURES -->
@@ -1101,15 +1101,15 @@ export default function PaymentsScreen({ navigation }) {
         <div class="digital-seal">
           <div class="seal-box">
             <div class="seal-top">Digitally Signed By</div>
-            <div class="seal-name">${pgName || "My PG"} Management</div>
+            <div class="seal-name">${hostelName || "My Hostel"} Management</div>
             <div class="seal-verified">🔒 Verified &amp; Authenticated</div>
           </div>
         </div>
 
         <!-- PAGE FOOTER -->
         <div class="page-footer">
-          <strong>${pgName || "My PG"}</strong> &nbsp;·&nbsp; Premium PG Accommodation<br/>
-          ${pgAddress || "Bangalore, Karnataka"}<br/>
+          <strong>${hostelName || "My Hostel"}</strong> &nbsp;·&nbsp; Premium Hostel Accommodation<br/>
+          ${hostelAddress || "Bangalore, Karnataka"}<br/>
           <span style="font-size:9px; color:#9ca3af;">
             This is a computer-generated digitally signed document. No physical signature required.
           </span>
@@ -1144,7 +1144,7 @@ export default function PaymentsScreen({ navigation }) {
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
         >
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -1163,7 +1163,7 @@ export default function PaymentsScreen({ navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#1a1a4e"]}
+            colors={["#0c2461"]}
           />
         }
       >
@@ -1215,7 +1215,7 @@ export default function PaymentsScreen({ navigation }) {
                       {m}
                     </Text>
                     {selectedMonth === i + 1 && (
-                      <Ionicons name="checkmark" size={16} color="#1a1a4e" />
+                      <Ionicons name="checkmark" size={16} color="#0c2461" />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -1266,7 +1266,7 @@ export default function PaymentsScreen({ navigation }) {
                       {y}
                     </Text>
                     {selectedYear === y && (
-                      <Ionicons name="checkmark" size={16} color="#1a1a4e" />
+                      <Ionicons name="checkmark" size={16} color="#0c2461" />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -1326,7 +1326,7 @@ export default function PaymentsScreen({ navigation }) {
         >
           <View style={styles.depositCardLeft}>
             <View style={styles.depositIconBox}>
-              <Ionicons name="wallet-outline" size={22} color="#1a1a4e" />
+              <Ionicons name="wallet-outline" size={22} color="#0c2461" />
             </View>
             <View>
               <Text style={styles.depositCardTitle}>Security Deposits</Text>
@@ -1492,7 +1492,7 @@ export default function PaymentsScreen({ navigation }) {
                       style={[styles.stayBadge, { backgroundColor: "#F0F4FF" }]}
                     >
                       <Text
-                        style={[styles.stayBadgeText, { color: "#0f2744" }]}
+                        style={[styles.stayBadgeText, { color: "#0c2461" }]}
                       >
                         Rent
                       </Text>
@@ -1556,7 +1556,7 @@ export default function PaymentsScreen({ navigation }) {
                   style={styles.receiptBtn}
                   onPress={() => shareReceipt(t)}
                 >
-                  <Ionicons name="share-outline" size={15} color="#1a1a4e" />
+                  <Ionicons name="share-outline" size={15} color="#0c2461" />
                   <Text style={styles.receiptText}>Share Receipt</Text>
                 </TouchableOpacity>
               ) : (
@@ -1620,7 +1620,7 @@ export default function PaymentsScreen({ navigation }) {
 
             {historyLoading ? (
               <View style={styles.modalLoading}>
-                <ActivityIndicator size="large" color="#1a1a4e" />
+                <ActivityIndicator size="large" color="#0c2461" />
               </View>
             ) : paymentHistory.length === 0 ? (
               <View style={styles.modalEmpty}>
@@ -1644,7 +1644,7 @@ export default function PaymentsScreen({ navigation }) {
                           <Ionicons
                             name="card-outline"
                             size={16}
-                            color="#1a1a4e"
+                            color="#0c2461"
                           />
                         </View>
                         <View>
@@ -1696,7 +1696,7 @@ export default function PaymentsScreen({ navigation }) {
 
             {reminderLoading ? (
               <View style={styles.modalLoading}>
-                <ActivityIndicator size="large" color="#1a1a4e" />
+                <ActivityIndicator size="large" color="#0c2461" />
               </View>
             ) : (
               <ScrollView showsVerticalScrollIndicator={false}>
@@ -1947,7 +1947,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   dropdownActive: {
-    borderColor: "#1a1a4e",
+    borderColor: "#0c2461",
   },
   dropdownText: {
     fontSize: 14,
@@ -1984,7 +1984,7 @@ const styles = StyleSheet.create({
     color: "#374151",
   },
   dropdownItemTextActive: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontWeight: "700",
   },
 
@@ -2005,7 +2005,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginHorizontal: 2,
   },
-  stayFilterBtnActive: { backgroundColor: "#1a1a4e", elevation: 4 },
+  stayFilterBtnActive: { backgroundColor: "#0c2461", elevation: 4 },
   stayFilterText: { fontSize: 13, fontWeight: "600", color: "#6B7280" },
   stayFilterTextActive: { color: "#FFFFFF" },
 
@@ -2029,7 +2029,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     paddingVertical: 14,
     borderRadius: 14,
   },
@@ -2161,7 +2161,7 @@ const styles = StyleSheet.create({
     borderColor: "#E0E7FF",
     backgroundColor: "#F5F7FF",
   },
-  receiptText: { color: "#1a1a4e", fontWeight: "700", fontSize: 13 },
+  receiptText: { color: "#0c2461", fontWeight: "700", fontSize: 13 },
   cardActionRow: {
     flexDirection: "row",
     gap: 10,
@@ -2394,7 +2394,7 @@ const styles = StyleSheet.create({
   },
   reminderQrHint: {
     fontSize: 12,
-    color: "#6366F1",
+    color: "#0c2461",
     marginTop: 10,
     textAlign: "center",
   },
@@ -2431,9 +2431,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 14,
   },
-  reminderSmsBtn: { backgroundColor: "#6366F1" },
+  reminderSmsBtn: { backgroundColor: "#0c2461" },
   reminderWaBtn: { backgroundColor: "#25D366" },
-  reminderShareBtn: { backgroundColor: "#1a1a4e" },
+  reminderShareBtn: { backgroundColor: "#0c2461" },
   reminderActionBtnText: {
     color: "#fff",
     fontSize: 12,

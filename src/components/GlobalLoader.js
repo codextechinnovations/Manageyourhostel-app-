@@ -10,7 +10,7 @@ export default function GlobalLoader() {
 
   return (
     <View style={styles.overlay}>
-      <ActivityIndicator size="large" color="#1a1a4e" />
+      <ActivityIndicator size="large" color="#0c2461" />
     </View>
   );
 }

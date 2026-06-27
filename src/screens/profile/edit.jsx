@@ -13,8 +13,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 
-export default function EditPGScreen({ navigation, route }) {
-  const pg = route?.params?.pg;
+export default function EditHostelScreen({ navigation, route }) {
+  const hostel = route?.params?.hostel;
 
   const [form, setForm] = useState({
     name: "",
@@ -23,24 +23,24 @@ export default function EditPGScreen({ navigation, route }) {
   });
 
   useEffect(() => {
-    if (pg) {
+    if (hostel) {
       setForm({
-        name: pg.name || "",
-        address: pg.address || "",
-        totalRooms: String(pg.totalRooms || ""),
+        name: hostel.name || "",
+        address: hostel.address || "",
+        totalRooms: String(hostel.totalRooms || ""),
       });
     }
-  }, [pg]);
+  }, [hostel]);
 
   /* SAVE */
   const handleSave = async () => {
     try {
-      const pgsData = await AsyncStorage.getItem("pgs");
-      let parsed = JSON.parse(pgsData);
+      const hostelsData = await AsyncStorage.getItem("hostels");
+      let parsed = JSON.parse(hostelsData);
 
-      // update selected PG
-      const updatedPGs = parsed.map((item) => {
-        if (item._id === pg._id) {
+      // update selected Hostel
+      const updatedHostels = parsed.map((item) => {
+        if (item._id === hostel._id) {
           return {
             ...item,
             name: form.name,
@@ -51,9 +51,9 @@ export default function EditPGScreen({ navigation, route }) {
         return item;
       });
 
-      await AsyncStorage.setItem("pgs", JSON.stringify(updatedPGs));
+      await AsyncStorage.setItem("hostels", JSON.stringify(updatedHostels));
 
-      Alert.alert("Success", "PG updated successfully");
+      Alert.alert("Success", "Hostel updated successfully");
 
       navigation.goBack();
     } catch (err) {
@@ -64,14 +64,14 @@ export default function EditPGScreen({ navigation, route }) {
 
   return (
     <AppLayout
-      title="Edit PG"
+      title="Edit Hostel"
       showBack={true}
       navigation={navigation}
     >
       <ScrollView style={styles.container}>
 
         {/* NAME */}
-        <Text style={styles.label}>PG Name</Text>
+        <Text style={styles.label}>Hostel Name</Text>
         <TextInput
           style={styles.input}
           value={form.name}

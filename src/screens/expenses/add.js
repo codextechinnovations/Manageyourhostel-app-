@@ -11,7 +11,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 
 export default function AddExpenseScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState("Expenses");
@@ -46,10 +46,10 @@ export default function AddExpenseScreen({ navigation }) {
 
     try {
       setLoading(true);
-      const pgId = await getPgId();
+      const hostelId = await getHostelId();
 
       await API.post("/expenses", {
-        pgId,
+        hostelId,
         title: category.trim(),
         amount: parseFloat(amount),
         category: category.trim(),
@@ -84,7 +84,7 @@ export default function AddExpenseScreen({ navigation }) {
         navigation={navigation}
       >
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
           <Text style={{ marginTop: 10 }}>Saving Expense...</Text>
         </View>
       </AppLayout>

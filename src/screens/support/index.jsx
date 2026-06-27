@@ -25,7 +25,7 @@ export default function SupportScreen({ navigation }) {
 
   const openWhatsApp = async () => {
     const message = encodeURIComponent(
-      "Hi, I need support with ManageYourPG app."
+      "Hi, I need support with ManageYourHostel app."
     );
     const urls = [
       `whatsapp://send?phone=${ADMIN_WHATSAPP_FULL}&text=${message}`,
@@ -72,7 +72,7 @@ export default function SupportScreen({ navigation }) {
         >
           <View style={styles.cardLeft}>
             <View style={[styles.iconBox, { backgroundColor: "#E0E7FF" }]}>
-              <Ionicons name="chatbubble-ellipses-outline" size={22} color="#4F46E5" />
+              <Ionicons name="chatbubble-ellipses-outline" size={22} color="#0c2461" />
             </View>
 
             <View>

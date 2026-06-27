@@ -123,7 +123,7 @@ export default function LoginScreen({ navigation }) {
 
   const handleWhatsapp = async () => {
     const message = encodeURIComponent(
-      "Hi, I forgot my ManageYourPG password. Please help me reset it.",
+      "Hi, I forgot my ManageYourHostel password. Please help me reset it.",
     );
     const url = `https://wa.me/919741821179?text=${message}`;
     try {
@@ -170,37 +170,37 @@ export default function LoginScreen({ navigation }) {
 
   const handleLogin = async () => {
     try {
-      const res = await API.post("/pg-owner/login", {
+      const res = await API.post("/hostel-owner/login", {
         phone,
         password,
       });
 
       const responseData = res?.data || {};
-      const { accessToken, refreshToken, owner, pgs } = responseData;
+      const { accessToken, refreshToken, owner, hostels } = responseData;
 
       await setTokens(accessToken, refreshToken);
 
       await AsyncStorage.setItem("owner", JSON.stringify(owner));
 
-      const minimalPgs = pgs.map((pg) => ({
-        _id: pg._id,
-        name: pg.name,
-        address: pg.address,
-        city: pg.city,
-        area: pg.area,
-        type: pg.type,
-        qrCode: pg.qrCode,
-        logo: pg.logo,
-        checkin_url: pg.checkin_url,
-        isVerified: pg.isVerified,
-        totalRooms: pg.totalRooms,
-        longTermRent: pg.longTermRent,
-        shortTermRent: pg.shortTermRent,
+      const minimalHostels = hostels.map((hostel) => ({
+        _id: hostel._id,
+        name: hostel.name,
+        address: hostel.address,
+        city: hostel.city,
+        area: hostel.area,
+        type: hostel.type,
+        qrCode: hostel.qrCode,
+        logo: hostel.logo,
+        checkin_url: hostel.checkin_url,
+        isVerified: hostel.isVerified,
+        totalRooms: hostel.totalRooms,
+        longTermRent: hostel.longTermRent,
+        shortTermRent: hostel.shortTermRent,
       }));
-      await AsyncStorage.setItem("pgs", JSON.stringify(minimalPgs));
+      await AsyncStorage.setItem("hostels", JSON.stringify(minimalHostels));
 
-      if (pgs?.length > 0) {
-        await AsyncStorage.setItem("pg_id", pgs[0]._id);
+      if (hostels?.length > 0) {
+        await AsyncStorage.setItem("hostel_id", hostels[0]._id);
       }
 
       try {
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     justifyContent: "center",
     alignItems: "center",
     alignSelf: "center",
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontFamily: fonts.extraBold,
-    color: "#1a1a4e",
+    color: "#0c2461",
     marginBottom: 4,
   },
   subtitle: {
@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
   },
   footerLink: {
     fontSize: 13,
-    color: "#1e3a8a",
+    color: "#0c2461",
     fontFamily: fonts.bold,
   },
   forgotOverlay: {
@@ -550,7 +550,7 @@ const styles = StyleSheet.create({
   forgotTitle: {
     fontSize: 19,
     fontFamily: fonts.bold,
-    color: "#0b1660",
+    color: "#0c2461",
     marginBottom: 8,
   },
   forgotSubtitle: {

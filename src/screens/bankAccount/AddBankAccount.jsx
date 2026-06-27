@@ -18,12 +18,12 @@ import * as FileSystem from "expo-file-system/legacy";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 
 const AddBankAccount = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
   
-  const [pgName, setPgName] = useState("");
+  const [hostelName, setHostelName] = useState("");
   const [ifscCode, setIfscCode] = useState("");
   const [bankName, setBankName] = useState("");
   const [branch, setBranch] = useState("");
@@ -81,7 +81,7 @@ const AddBankAccount = ({ navigation }) => {
       });
 
       const ext = uri.split("?")[0].split(".").pop()?.toLowerCase() || "png";
-      const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png";
+      const mime = ext === "jhostel" || ext === "jpeg" ? "image/jpeg" : "image/png";
       return `data:${mime};base64,${base64}`;
     } catch (err) {
       console.log("QR base64 conversion error:", err);
@@ -91,14 +91,14 @@ const AddBankAccount = ({ navigation }) => {
   };
 
   const handleSave = async () => {
-    if (!pgName || !accountNumber) {
-      alert("Please enter PG name and account number.");
+    if (!hostelName || !accountNumber) {
+      alert("Please enter Hostel name and account number.");
       return;
     }
 
     try {
       setLoading(true);
-      const pgId = await getPgId();
+      const hostelId = await getHostelId();
 
       const qrCodeBase64 = await uriToBase64(qrCodeUri);
       if (qrCodeUri && qrCodeBase64 === null) {
@@ -107,8 +107,8 @@ const AddBankAccount = ({ navigation }) => {
       }
 
       const bankData = {
-        pgId,
-        pgName: pgName.trim(),
+        hostelId,
+        hostelName: hostelName.trim(),
         ifscCode: ifscCode.trim() || null,
         bankName: bankName.trim() || null,
         bankBranch: branch.trim() || null,
@@ -143,7 +143,7 @@ const AddBankAccount = ({ navigation }) => {
         hideBottom={true}
       >
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
           <Text style={{ marginTop: 10 }}>Saving...</Text>
         </View>
       </AppLayout>
@@ -161,12 +161,12 @@ const AddBankAccount = ({ navigation }) => {
         <Text style={styles.title}>Bank Account Details</Text>
 
         <View style={styles.form}>
-          <Text style={styles.label}>PG / Owner Name</Text>
+          <Text style={styles.label}>Hostel / Owner Name</Text>
           <TextInput
             style={styles.input}
-            placeholder="Enter PG / Owner Name"
-            value={pgName}
-            onChangeText={setPgName}
+            placeholder="Enter Hostel / Owner Name"
+            value={hostelName}
+            onChangeText={setHostelName}
           />
         </View>
 

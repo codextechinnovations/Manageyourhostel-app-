@@ -12,7 +12,8 @@ import { Ionicons, FontAwesome5 } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
+import { PRIMARY_GRADIENT } from "../../helper/color";
 
 const MONTHS = [
   { label: "January", value: "1" },
@@ -102,10 +103,10 @@ export default function AddPaymentScreen({ route, navigation }) {
   useEffect(() => {
     const loadTenants = async () => {
       try {
-        const pgId = await getPgId();
-        if (!pgId) return;
+        const hostelId = await getHostelId();
+        if (!hostelId) return;
 
-        const res = await API.get(`/tenants?pgId=${pgId}`);
+        const res = await API.get(`/tenants?hostelId=${hostelId}`);
 
         let tenantsData = [];
 
@@ -308,7 +309,7 @@ export default function AddPaymentScreen({ route, navigation }) {
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
         >
-          <ActivityIndicator size="large" color="#0f2744" />
+          <ActivityIndicator size="large" color="#0c2461" />
           <Text style={{ marginTop: 10, color: "#64748b" }}>
             Processing...
           </Text>
@@ -392,7 +393,7 @@ export default function AddPaymentScreen({ route, navigation }) {
                     <Text style={styles.dropdownItemText}>{item.label || item}</Text>
                   )}
                   {(value === (item.value || item) || value === item.label) && (
-                    <Ionicons name="checkmark" size={18} color="#0f2744" />
+                    <Ionicons name="checkmark" size={18} color="#0c2461" />
                   )}
                 </TouchableOpacity>
               ))}
@@ -410,7 +411,7 @@ export default function AddPaymentScreen({ route, navigation }) {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={[styles.cardIcon, { backgroundColor: "#f0f4ff" }]}>
-            <Ionicons name="people-outline" size={16} color="#0f2744" />
+            <Ionicons name="people-outline" size={16} color="#0c2461" />
           </View>
           <Text style={styles.cardTitle}>Select Tenant</Text>
         </View>
@@ -437,7 +438,7 @@ export default function AddPaymentScreen({ route, navigation }) {
                 {t.userPhoto ? (
                   <Image source={{ uri: t.userPhoto }} style={styles.selectedTenantPhoto} />
                 ) : (
-                  <View style={[styles.selectedTenantAvatar, { backgroundColor: "#0f2744" }]}>
+                  <View style={[styles.selectedTenantAvatar, { backgroundColor: "#0c2461" }]}>
                     <Text style={styles.selectedTenantAvatarText}>
                       {(t.name || t.tenantName || "T").slice(0, 1).toUpperCase()}
                     </Text>
@@ -456,7 +457,7 @@ export default function AddPaymentScreen({ route, navigation }) {
                 {t.userPhoto ? (
                   <Image source={{ uri: t.userPhoto }} style={styles.dropdownTenantPhoto} />
                 ) : (
-                  <View style={[styles.dropdownTenantAvatar, { backgroundColor: "#0f2744" }]}>
+                  <View style={[styles.dropdownTenantAvatar, { backgroundColor: "#0c2461" }]}>
                     <Text style={styles.dropdownTenantAvatarText}>
                       {(t.name || t.tenantName || "T").slice(0, 1).toUpperCase()}
                     </Text>
@@ -518,7 +519,7 @@ export default function AddPaymentScreen({ route, navigation }) {
 
         {checkingStatus && (
           <View style={styles.statusCard}>
-            <ActivityIndicator size="small" color="#0f2744" />
+            <ActivityIndicator size="small" color="#0c2461" />
             <Text style={styles.statusText}>Checking payment status...</Text>
           </View>
         )}
@@ -561,7 +562,7 @@ export default function AddPaymentScreen({ route, navigation }) {
 
       <TouchableOpacity onPress={handleNext} activeOpacity={0.85}>
         <LinearGradient
-          colors={["#f97316", "#ea580c"]}
+          colors={PRIMARY_GRADIENT}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.primaryBtn}
@@ -662,7 +663,7 @@ export default function AddPaymentScreen({ route, navigation }) {
       {/* Summary */}
       <View style={styles.summaryCard}>
         <View style={styles.summaryHeader}>
-          <Ionicons name="receipt-outline" size={18} color="#0f2744" />
+          <Ionicons name="receipt-outline" size={18} color="#0c2461" />
           <Text style={styles.summaryTitle}>Payment Summary</Text>
         </View>
 
@@ -694,7 +695,7 @@ export default function AddPaymentScreen({ route, navigation }) {
           style={styles.secondaryBtn}
           activeOpacity={0.8}
         >
-          <Ionicons name="arrow-back" size={18} color="#0f2744" />
+          <Ionicons name="arrow-back" size={18} color="#0c2461" />
           <Text style={styles.secondaryBtnText}>Back</Text>
         </TouchableOpacity>
 
@@ -704,7 +705,7 @@ export default function AddPaymentScreen({ route, navigation }) {
           activeOpacity={0.85}
         >
           <LinearGradient
-            colors={["#f97316", "#ea580c"]}
+            colors={PRIMARY_GRADIENT}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.primaryBtn}
@@ -808,8 +809,8 @@ const styles = StyleSheet.create({
     borderColor: "#e2e8f0",
   },
   stepCircleActive: {
-    backgroundColor: "#0f2744",
-    borderColor: "#0f2744",
+    backgroundColor: "#0c2461",
+    borderColor: "#0c2461",
   },
   stepNumber: {
     fontSize: 14,
@@ -826,7 +827,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   stepLabelActive: {
-    color: "#0f2744",
+    color: "#0c2461",
   },
   stepLine: {
     flex: 1,
@@ -846,7 +847,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "#f1f5f9",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -963,7 +964,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#e2e8f0",
     overflow: "hidden",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -1088,7 +1089,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "#f1f5f9",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -1167,7 +1168,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   secondaryBtnText: {
-    color: "#0f2744",
+    color: "#0c2461",
     fontWeight: "700",
     fontSize: 15,
   },

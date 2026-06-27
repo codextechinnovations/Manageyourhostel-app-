@@ -1,7 +1,7 @@
 import API from "./api";
 
-export const getTenants = async (pgId) => {
-  return API.get(`/tenants?pgId=${pgId}`);
+export const getTenants = async (hostelId) => {
+  return API.get(`/tenants?hostelId=${hostelId}`);
 };
 
 export const addTenant = async (data) => {

@@ -26,7 +26,7 @@ export const setBiometricEnabled = async (enabled) => {
 };
 
 export const authenticateWithBiometric = async (
-  promptMessage = "Unlock ManageYourPG",
+  promptMessage = "Unlock ManageYourHostel",
   fallbackLabel = "Use passcode",
 ) => {
   return null; // Disable biometric authentication for now

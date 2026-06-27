@@ -187,7 +187,7 @@ export default function NotificationScreen({ navigation }) {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                colors={["#1a1a4e"]}
+                colors={["#0c2461"]}
               />
             }
           />
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
 
   unreadBar: {
     width: 4,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     borderRadius: 4,
     marginRight: 10,
   },

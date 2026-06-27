@@ -14,7 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "@react-navigation/native";
 import AppLayout from "../layout/AppLayout";
 import API from "../services/api";
-import { getPgId } from "../helper/pgHelper";
+import { getHostelId } from "../helper/hostelHelper";
 import { PRIMARY_GRADIENT } from "../helper/color";
 
 const F = {
@@ -38,14 +38,14 @@ export default function SecurityDepositsScreen({ navigation }) {
   const loadDeposits = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
-      if (!pgId) {
+      const hostelId = await getHostelId();
+      if (!hostelId) {
         setTenants([]);
         setLoading(false);
         return;
       }
 
-      const res = await API.get(`/tenants?pgId=${pgId}`);
+      const res = await API.get(`/tenants?hostelId=${hostelId}`);
       let tenantsData = [];
       if (res && res.data && Array.isArray(res.data.data)) {
         tenantsData = res.data.data;
@@ -84,7 +84,7 @@ export default function SecurityDepositsScreen({ navigation }) {
     return (
       <AppLayout title="Security Deposits" activeTab={activeTab} onTabChange={handleTabChange} navigation={navigation}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -102,7 +102,7 @@ export default function SecurityDepositsScreen({ navigation }) {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#0c2461"]} />}
       >
         <LinearGradient colors={PRIMARY_GRADIENT} style={styles.headerCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
           <Text style={[styles.headerTitle, F.bold]}>Total Deposits</Text>
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   },
   depositAmount: {
     fontSize: 16,
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
   depositLabel: {
     fontSize: 11,

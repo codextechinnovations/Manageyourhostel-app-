@@ -16,9 +16,9 @@ import { WebView } from "react-native-webview";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
-import { getPgLogoBase64, getLogoHtml } from "../../helper/logoHelper";
+import { getHostelLogoBase64, getLogoHtml } from "../../helper/logoHelper";
 
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
@@ -48,26 +48,26 @@ export default function PropertyRulesScreen({ navigation }) {
   const [generating, setGenerating] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [htmlContent, setHtmlContent] = useState("");
-  const [pgName, setPgName] = useState("");
+  const [hostelName, setHostelName] = useState("");
   const [logoHtml, setLogoHtml] = useState("");
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
-      const pgs = await AsyncStorage.getItem("pgs");
-      const parsedPgs = safeParse(pgs, []);
-      const currentPg = parsedPgs.find((p) => p._id === pgId) || parsedPgs[0];
-      setPgName(currentPg?.name || "");
+      const hostelId = await getHostelId();
+      const hostels = await AsyncStorage.getItem("hostels");
+      const parsedHostels = safeParse(hostels, []);
+      const currentHostel = parsedHostels.find((p) => p._id === hostelId) || parsedHostels[0];
+      setHostelName(currentHostel?.name || "");
 
-      const logoBase64 = await getPgLogoBase64(pgId);
+      const logoBase64 = await getHostelLogoBase64(hostelId);
       setLogoHtml(getLogoHtml(logoBase64, 44));
 
-      if (!pgId) {
+      if (!hostelId) {
         setTenants([]);
         return;
       }
-      const res = await API.get(`/tenants?pgId=${pgId}`);
+      const res = await API.get(`/tenants?hostelId=${hostelId}`);
       let tenantsData = [];
       if (res?.data?.data && Array.isArray(res.data.data)) {
         tenantsData = res.data.data;
@@ -104,15 +104,15 @@ export default function PropertyRulesScreen({ navigation }) {
         <style>
           body { font-family: 'Helvetica', Arial, sans-serif; padding: 40px; color: #1f2937; line-height: 1.6; }
           .header { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 6px; }
-          h1 { text-align: center; color: #1a1a4e; margin-bottom: 6px; }
+          h1 { text-align: center; color: #0c2461; margin-bottom: 6px; }
           .sub { text-align: center; color: #6b7280; margin-bottom: 24px; font-size: 14px; }
           .details { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
           .details td { padding: 10px 12px; border: 1px solid #e5e7eb; vertical-align: top; }
           .details td:first-child { background: #f9fafb; font-weight: 600; width: 35%; }
           .rules { margin-bottom: 30px; }
-          .rules h3 { color: #1a1a4e; margin-bottom: 12px; font-size: 16px; }
+          .rules h3 { color: #0c2461; margin-bottom: 12px; font-size: 16px; }
           .rules p { margin: 0 0 10px 0; text-align: justify; }
-          .declaration { background: #f9fafb; border-left: 4px solid #1a1a4e; padding: 16px; margin-bottom: 30px; border-radius: 0 8px 8px 0; }
+          .declaration { background: #f9fafb; border-left: 4px solid #0c2461; padding: 16px; margin-bottom: 30px; border-radius: 0 8px 8px 0; }
           .signatures { display: flex; justify-content: space-between; margin-top: 40px; }
           .sign-box { width: 45%; text-align: center; }
           .sign-line { border-top: 1px solid #1f2937; margin-top: 50px; padding-top: 8px; font-weight: 600; }
@@ -124,7 +124,7 @@ export default function PropertyRulesScreen({ navigation }) {
           ${logoHtml}
           <h1>PROPERTY RULES & REGULATIONS</h1>
         </div>
-        <div class="sub">${pgName || "PG Accommodation"}</div>
+        <div class="sub">${hostelName || "Hostel Accommodation"}</div>
 
         <table class="details">
           <tr><td>Tenant Name</td><td>${tenant.name || tenant.tenantName || ""}</td></tr>
@@ -151,7 +151,7 @@ export default function PropertyRulesScreen({ navigation }) {
           </div>
         </div>
 
-        <div class="footer">Generated via ManageYourPG App</div>
+        <div class="footer">Generated via ManageYourHostel App</div>
       </body>
       </html>
     `;
@@ -183,7 +183,7 @@ export default function PropertyRulesScreen({ navigation }) {
     return (
       <AppLayout title="Property Rules" navigation={navigation}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -205,7 +205,7 @@ export default function PropertyRulesScreen({ navigation }) {
                 selectedTenant.userPhoto ? (
                   <Image source={{ uri: selectedTenant.userPhoto }} style={styles.selectedTenantPhoto} />
                 ) : (
-                  <View style={[styles.selectedTenantAvatar, { backgroundColor: "#1a1a4e" }]}>
+                  <View style={[styles.selectedTenantAvatar, { backgroundColor: "#0c2461" }]}>
                     <Text style={styles.selectedTenantAvatarText}>
                       {(selectedTenant.name || selectedTenant.tenantName || "T").slice(0, 1).toUpperCase()}
                     </Text>
@@ -216,7 +216,7 @@ export default function PropertyRulesScreen({ navigation }) {
                 {selectedTenant ? selectedTenant.name || selectedTenant.tenantName : "Choose a tenant"}
               </Text>
             </View>
-            <Ionicons name={showDropdown ? "chevron-up" : "chevron-down"} size={18} color="#1a1a4e" />
+            <Ionicons name={showDropdown ? "chevron-up" : "chevron-down"} size={18} color="#0c2461" />
           </TouchableOpacity>
 
           {showDropdown && (
@@ -235,7 +235,7 @@ export default function PropertyRulesScreen({ navigation }) {
                       {tenant.userPhoto ? (
                         <Image source={{ uri: tenant.userPhoto }} style={styles.dropdownTenantPhoto} />
                       ) : (
-                        <View style={[styles.dropdownTenantAvatar, { backgroundColor: "#1a1a4e" }]}>
+                        <View style={[styles.dropdownTenantAvatar, { backgroundColor: "#0c2461" }]}>
                           <Text style={styles.dropdownTenantAvatarText}>
                             {(tenant.name || tenant.tenantName || "T").slice(0, 1).toUpperCase()}
                           </Text>
@@ -259,7 +259,7 @@ export default function PropertyRulesScreen({ navigation }) {
 
         {generating && (
           <View style={styles.loaderBox}>
-            <ActivityIndicator size="large" color="#1a1a4e" />
+            <ActivityIndicator size="large" color="#0c2461" />
             <Text style={[styles.loaderText, F.medium]}>Generating rules...</Text>
           </View>
         )}
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   dropdownItemTextActive: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontWeight: "700",
   },
   dropdownTenantPhoto: {
@@ -420,7 +420,7 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
   downloadBtn: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",

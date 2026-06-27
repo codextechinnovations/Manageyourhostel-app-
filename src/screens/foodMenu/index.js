@@ -13,7 +13,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "@react-navigation/native";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -53,13 +53,13 @@ export default function FoodMenuScreen({ navigation }) {
   const loadMenu = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
-      if (!pgId) {
+      const hostelId = await getHostelId();
+      if (!hostelId) {
         setMenu({});
         setLoading(false);
         return;
       }
-      const res = await API.get(`/food-menu?pgId=${pgId}`);
+      const res = await API.get(`/food-menu?hostelId=${hostelId}`);
       setMenu(res?.data?.data || {});
     } catch (e) {
       console.log("Error loading food menu:", e);
@@ -85,7 +85,7 @@ export default function FoodMenuScreen({ navigation }) {
     return (
       <AppLayout title="Food Menu" activeTab={activeTab} onTabChange={handleTabChange} navigation={navigation}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -103,11 +103,11 @@ export default function FoodMenuScreen({ navigation }) {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#0c2461"]} />}
       >
         <LinearGradient colors={PRIMARY_GRADIENT} style={styles.headerCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
           <Text style={[styles.headerTitle, F.bold]}>Weekly Food Menu</Text>
-          <Text style={[styles.headerSubtitle, F.regular]}>Plan breakfast, lunch & dinner for your PG</Text>
+          <Text style={[styles.headerSubtitle, F.regular]}>Plan breakfast, lunch & dinner for your Hostel</Text>
         </LinearGradient>
 
         <TouchableOpacity
@@ -129,7 +129,7 @@ export default function FoodMenuScreen({ navigation }) {
               <View style={styles.mealRow}>
                 <MealCard icon="sunny-outline" title="Breakfast" value={item.breakfast} color="#F59E0B" />
                 <MealCard icon="restaurant-outline" title="Lunch" value={item.lunch} color="#10B981" />
-                <MealCard icon="moon-outline" title="Dinner" value={item.dinner} color="#1a1a4e" />
+                <MealCard icon="moon-outline" title="Dinner" value={item.dinner} color="#0c2461" />
               </View>
             </View>
           );
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   editBtn: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

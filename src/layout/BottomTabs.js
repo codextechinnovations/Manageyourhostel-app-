@@ -1,6 +1,8 @@
 import { View, TouchableOpacity, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
+import { PRIMARY_GRADIENT } from "../helper/color";
 
 export default function BottomBar({ active, onChange }) {
   const navigation = useNavigation();
@@ -28,13 +30,20 @@ export default function BottomBar({ active, onChange }) {
                 onChange?.(tab.key);
               }}
             >
-              <View style={[styles.iconBox, isActive && styles.activeIconBox]}>
-                <Ionicons
-                  name={tab.icon}
-                  size={20}
-                  color={isActive ? "#fff" : "#64748B"}
-                />
-              </View>
+              {isActive ? (
+                <LinearGradient
+                  colors={PRIMARY_GRADIENT}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.iconBox}
+                >
+                  <Ionicons name={tab.icon} size={20} color="#fff" />
+                </LinearGradient>
+              ) : (
+                <View style={styles.iconBox}>
+                  <Ionicons name={tab.icon} size={20} color="#64748B" />
+                </View>
+              )}
 
               <Text
                 style={[
@@ -86,7 +95,7 @@ const styles = StyleSheet.create({
   },
 
   activeIconBox:{
-    backgroundColor:"#1a1a4e"
+    backgroundColor:"#0c2461"
   },
 
   label:{
@@ -97,7 +106,7 @@ const styles = StyleSheet.create({
   },
 
   activeLabel:{
-    color:"#1a1a4e",
+    color:"#0c2461",
     fontWeight:"600"
   }
 

@@ -1,7 +1,7 @@
 import API from "./api";
 
-export const getExpenses = async (pgId, month) => {
-  return API.get(`/expenses?pgId=${pgId}&month=${month}`);
+export const getExpenses = async (hostelId, month) => {
+  return API.get(`/expenses?hostelId=${hostelId}&month=${month}`);
 };
 
 export const addExpense = async (data) => {

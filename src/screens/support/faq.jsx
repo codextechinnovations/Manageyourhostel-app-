@@ -13,8 +13,8 @@ import AppLayout from "../../layout/AppLayout";
 const faqData = [
   {
     category: "Account",
-    question: "How do I update my PG details?",
-    answer: "Go to Settings → PG Profile and update your details like name, address, and contact info.",
+    question: "How do I update my Hostel details?",
+    answer: "Go to Settings → Hostel Profile and update your details like name, address, and contact info.",
   },
   {
     category: "Tenants",
@@ -33,7 +33,7 @@ const faqData = [
   },
   {
     category: "Support",
-    question: "How do I contact PGHub support?",
+    question: "How do I contact HostelHub support?",
     answer: "Go to Support → Chat with Agent or Raise Request.",
   },
   {
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   },
 
   activeFilter: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
   },
 
   filterText: {

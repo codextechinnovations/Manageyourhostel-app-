@@ -1,14 +1,18 @@
-import { showAlert } from "../services/alertService";
 import React from "react";
-import { View,
+import {
+  View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Modal,
   Platform,
-  Dimensions } from "react-native";
+  Dimensions,
+  ScrollView,
+  KeyboardAvoidingView,
+  SafeAreaView,
+} from "react-native";
+import { Picker } from "@react-native-picker/picker";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -18,13 +22,12 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { WebView } from "react-native-webview";
-import axios from "axios";
+import API from "../api/axios";
+import Toast from "react-native-toast-message";
 import { fonts } from "../helper/theme";
+import { PRIMARY_GRADIENT } from "../helper/color";
 
 const { width } = Dimensions.get("window");
-const PRIMARY_GRADIENT = ["#1a1a4e", "#2d2d7e", "#1e3a8a"];
-const API_BASE_URL = "https://api.manageyourpg.com/api";
 
 function WaveBottom() {
   return (
@@ -46,7 +49,20 @@ function WaveBottom() {
   );
 }
 
-function InputField({ icon, placeholder, value, onChangeText, keyboardType, maxLength, secureTextEntry, autoCapitalize }) {
+function InputField({
+  icon,
+  placeholder,
+  value,
+  onChangeText,
+  keyboardType,
+  maxLength,
+  secureTextEntry,
+  autoCapitalize,
+  rightIcon,
+  onRightPress,
+  multiline,
+  numberOfLines,
+}) {
   const focusAnim = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -59,54 +75,114 @@ function InputField({ icon, placeholder, value, onChangeText, keyboardType, maxL
       <TextInput
         placeholder={placeholder}
         placeholderTextColor="#94a3b8"
-        style={styles.input}
+        style={[styles.input, multiline && styles.inputMultiline]}
         value={value}
         onChangeText={onChangeText}
         keyboardType={keyboardType}
         maxLength={maxLength}
         secureTextEntry={secureTextEntry}
         autoCapitalize={autoCapitalize}
+        multiline={multiline}
+        numberOfLines={numberOfLines}
         onFocus={() => { focusAnim.value = 1; }}
         onBlur={() => { focusAnim.value = 0; }}
       />
+      {rightIcon && (
+        <TouchableOpacity onPress={onRightPress} style={styles.inputRightBtn}>
+          <Ionicons name={rightIcon} size={18} color="#94a3b8" />
+        </TouchableOpacity>
+      )}
     </Animated.View>
   );
 }
 
 export default function SignupScreen({ navigation }) {
   const [loading, setLoading] = React.useState(false);
-  const [webviewVisible, setWebviewVisible] = React.useState(false);
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
+  const [termsAccepted, setTermsAccepted] = React.useState(false);
   const [form, setForm] = React.useState({
     name: "",
     email: "",
     phone: "",
+    password: "",
+    confirmPassword: "",
+    hostelName: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    hostelType: "colive",
   });
 
   const handleChange = (key, value) => setForm({ ...form, [key]: value });
 
+  const validate = () => {
+    if (!form.name.trim()) return "Full name is required";
+    if (!form.phone.trim()) return "Phone number is required";
+    if (!/^\d{10}$/.test(form.phone.trim())) return "Enter a valid 10-digit phone number";
+    if (!form.email.trim()) return "Email is required";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "Enter a valid email address";
+    if (!form.password) return "Password is required";
+    if (form.password.length < 6) return "Password must be at least 6 characters";
+    if (form.password !== form.confirmPassword) return "Passwords do not match";
+    if (!form.hostelName.trim()) return "Hostel name is required";
+    if (!form.address.trim()) return "Hostel address is required";
+    if (!form.city.trim()) return "City is required";
+    if (!form.state.trim()) return "State is required";
+    if (!form.pincode.trim()) return "Pincode is required";
+    if (!/^\d{6}$/.test(form.pincode.trim())) return "Enter a valid 6-digit pincode";
+    if (!form.hostelType) return "Hostel type is required";
+    if (!termsAccepted) return "You must accept the Terms and Conditions";
+    return null;
+  };
+
   const handleSignup = async () => {
-    if (!form.name) return showAlert("Error", "Name is required");
-    if (!form.email) return showAlert("Error", "Email is required");
-    if (!form.phone) return showAlert("Error", "Phone number is required");
+    const error = validate();
+    if (error) {
+      Toast.show({ type: "error", text1: "Validation", text2: error });
+      return;
+    }
 
     try {
       setLoading(true);
-      await axios.post(`${API_BASE_URL}/pg-en/apply`, {
-        ownerName: form.name,
-        email: form.email,
-        phone: form.phone,
-        pgName: "N/A",
-        address: "N/A",
+      const payload = {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        address: form.address.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        termsAccepted: true,
+        termsAcceptedAt: new Date().toISOString(),
+        hostels: [
+          {
+            name: form.hostelName.trim(),
+            address: form.address.trim(),
+            city: form.city.trim(),
+            state: form.state.trim(),
+            pincode: form.pincode.trim(),
+            type: form.hostelType,
+            totalRooms: 0,
+          },
+        ],
+      };
+
+      const res = await API.post("/hostel-owner/public-signup", payload);
+
+      Toast.show({
+        type: "success",
+        text1: "Signup Successful",
+        text2: res.data?.message || "Your registration is under review. Please log in once approved.",
       });
+
+      navigation.replace("Login");
     } catch (error) {
-      showAlert(
-        "Notification Failed",
-        error.response?.data?.message || "Could not send notification. Please try again."
-      );
-      return;
+      const message = error.response?.data?.message || "Signup failed. Please try again.";
+      Toast.show({ type: "error", text1: "Signup Failed", text2: message });
     } finally {
       setLoading(false);
-      setWebviewVisible(true);
     }
   };
 
@@ -115,96 +191,181 @@ export default function SignupScreen({ navigation }) {
       <LinearGradient colors={PRIMARY_GRADIENT} style={styles.container}>
         <WaveBottom />
 
-        <Animated.View
-          entering={FadeInDown.duration(600).springify()}
-          style={styles.card}
-        >
-          <View style={styles.logoWrapper}>
-            <Ionicons name="business-outline" size={32} color="#fff" />
-          </View>
-          {/* <Text style={styles.title}>MY PG</Text> */}
-          <Text style={styles.subtitle}>Create your owner account</Text>
-
-          <InputField
-            icon="person-outline"
-            placeholder="Full Name"
-            value={form.name}
-            onChangeText={(v) => handleChange("name", v)}
-            autoCapitalize="words"
-          />
-
-          <InputField
-            icon="mail-outline"
-            placeholder="Email Address"
-            keyboardType="email-address"
-            value={form.email}
-            onChangeText={(v) => handleChange("email", v)}
-            autoCapitalize="none"
-          />
-
-          <InputField
-            icon="call-outline"
-            placeholder="Phone Number"
-            keyboardType="phone-pad"
-            value={form.phone}
-            onChangeText={(v) => handleChange("phone", v)}
-            maxLength={10}
-          />
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleSignup}
-            disabled={loading}
-            style={styles.btnOuter}
-          >
-            <LinearGradient
-              colors={PRIMARY_GRADIENT}
-              style={[styles.button, loading && { opacity: 0.6 }]}
-            >
-              {loading ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Text style={styles.buttonText}>Sign Up</Text>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
-
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate("Login")}>
-              <Text style={styles.footerLink}>Sign In</Text>
-            </TouchableOpacity>
-          </View>
-        </Animated.View>
-      </LinearGradient>
-
-      <Modal
-        visible={webviewVisible}
-        animationType="slide"
-        onRequestClose={() => setWebviewVisible(false)}
-      >
-        <View style={styles.modalContainer}>
-          <LinearGradient colors={PRIMARY_GRADIENT} style={styles.modalHeader}>
-            <View style={styles.modalHeaderContent}>
-              <Ionicons name="business-outline" size={22} color="#fff" />
-              <Text style={styles.modalTitle}>MY PG</Text>
-            </View>
-            <TouchableOpacity onPress={() => setWebviewVisible(false)} style={styles.modalCloseBtn}>
-              <Ionicons name="close" size={22} color="#fff" />
-            </TouchableOpacity>
-          </LinearGradient>
-          <WebView
-            source={{ uri: "https://sales.manageyourpg.com/pgownersignup" }}
+        <SafeAreaView style={{ flex: 1 }}>
+          <KeyboardAvoidingView
             style={{ flex: 1 }}
-            startInLoadingState
-            renderLoading={() => (
-              <View style={styles.loadingOverlay}>
-                <ActivityIndicator size="large" color="#1e3a8a" />
-              </View>
-            )}
-          />
-        </View>
-      </Modal>
+            behavior={Platform.OS === "ios" ? "padding" : "padding"}
+            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+          >
+            <ScrollView
+              contentContainerStyle={{
+                flexGrow: 1,
+                justifyContent: "center",
+                paddingVertical: 24,
+                paddingBottom: 40,
+              }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Animated.View
+                entering={FadeInDown.duration(600).springify()}
+                style={styles.card}
+              >
+                <View style={styles.logoWrapper}>
+                  <Ionicons name="business-outline" size={32} color="#fff" />
+                </View>
+                <Text style={styles.subtitle}>Create your owner account</Text>
+
+                <InputField
+                  icon="person-outline"
+                  placeholder="Full Name"
+                  value={form.name}
+                  onChangeText={(v) => handleChange("name", v)}
+                  autoCapitalize="words"
+                />
+
+                <InputField
+                  icon="call-outline"
+                  placeholder="Phone Number"
+                  keyboardType="phone-pad"
+                  value={form.phone}
+                  onChangeText={(v) => handleChange("phone", v)}
+                  maxLength={10}
+                />
+
+                <InputField
+                  icon="mail-outline"
+                  placeholder="Email Address"
+                  keyboardType="email-address"
+                  value={form.email}
+                  onChangeText={(v) => handleChange("email", v)}
+                  autoCapitalize="none"
+                />
+
+                <InputField
+                  icon="lock-closed-outline"
+                  placeholder="Password"
+                  value={form.password}
+                  onChangeText={(v) => handleChange("password", v)}
+                  secureTextEntry={!showPassword}
+                  rightIcon={showPassword ? "eye-off-outline" : "eye-outline"}
+                  onRightPress={() => setShowPassword(!showPassword)}
+                />
+
+                <InputField
+                  icon="lock-closed-outline"
+                  placeholder="Confirm Password"
+                  value={form.confirmPassword}
+                  onChangeText={(v) => handleChange("confirmPassword", v)}
+                  secureTextEntry={!showConfirmPassword}
+                  rightIcon={showConfirmPassword ? "eye-off-outline" : "eye-outline"}
+                  onRightPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                />
+
+                <InputField
+                  icon="home-outline"
+                  placeholder="Hostel Name"
+                  value={form.hostelName}
+                  onChangeText={(v) => handleChange("hostelName", v)}
+                  autoCapitalize="words"
+                />
+
+                <InputField
+                  icon="location-outline"
+                  placeholder="Hostel Address"
+                  value={form.address}
+                  onChangeText={(v) => handleChange("address", v)}
+                  autoCapitalize="sentences"
+                  multiline
+                  numberOfLines={2}
+                />
+
+                <InputField
+                  icon="business-outline"
+                  placeholder="City"
+                  value={form.city}
+                  onChangeText={(v) => handleChange("city", v)}
+                  autoCapitalize="words"
+                />
+
+                <InputField
+                  icon="map-outline"
+                  placeholder="State"
+                  value={form.state}
+                  onChangeText={(v) => handleChange("state", v)}
+                  autoCapitalize="words"
+                />
+
+                <InputField
+                  icon="locate-outline"
+                  placeholder="Pincode"
+                  value={form.pincode}
+                  onChangeText={(v) => handleChange("pincode", v)}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                />
+
+                <View style={styles.pickerWrapper}>
+                  <Ionicons
+                    name="people-outline"
+                    size={18}
+                    color="#94a3b8"
+                    style={styles.inputIcon}
+                  />
+                  <Picker
+                    selectedValue={form.hostelType}
+                    onValueChange={(v) => handleChange("hostelType", v)}
+                    style={styles.picker}
+                    dropdownIconColor="#94a3b8"
+                  >
+                    <Picker.Item label="Co-living (Male & Female)" value="colive" />
+                    <Picker.Item label="Male Hostel" value="male" />
+                    <Picker.Item label="Female Hostel" value="female" />
+                  </Picker>
+                </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setTermsAccepted(!termsAccepted)}
+                  style={styles.termsRow}
+                >
+                  <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
+                    {termsAccepted && <Ionicons name="checkmark" size={14} color="#fff" />}
+                  </View>
+                  <Text style={styles.termsText}>
+                    I agree to the Terms and Conditions
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={handleSignup}
+                  disabled={loading}
+                  style={styles.btnOuter}
+                >
+                  <LinearGradient
+                    colors={PRIMARY_GRADIENT}
+                    style={[styles.button, loading && { opacity: 0.6 }]}
+                  >
+                    {loading ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={styles.buttonText}>Sign Up</Text>
+                    )}
+                  </LinearGradient>
+                </TouchableOpacity>
+
+                <View style={styles.footer}>
+                  <Text style={styles.footerText}>Already have an account? </Text>
+                  <TouchableOpacity onPress={() => navigation.navigate("Login")}>
+                    <Text style={styles.footerLink}>Sign In</Text>
+                  </TouchableOpacity>
+                </View>
+              </Animated.View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </LinearGradient>
     </View>
   );
 }
@@ -212,13 +373,12 @@ export default function SignupScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 20,
   },
   card: {
     backgroundColor: "rgba(255,255,255,0.95)",
     borderRadius: 24,
-    padding: 28,
+    padding: 24,
+    marginHorizontal: 20,
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
@@ -226,27 +386,21 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     elevation: 12,
   },
-   logoWrapper: {
+  logoWrapper: {
     width: 56,
     height: 56,
     borderRadius: 16,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     justifyContent: "center",
     alignItems: "center",
     alignSelf: "center",
-    marginBottom: 20,
-  },
-  title: {
-    fontSize: 24,
-    fontFamily: fonts.extraBold,
-    color: "#1a1a4e",
-    marginBottom: 4,
+    marginBottom: 16,
   },
   subtitle: {
     fontSize: 14,
     fontFamily: fonts.regular,
     color: "#6b7280",
-    marginBottom: 24,
+    marginBottom: 20,
   },
   inputWrapper: {
     flexDirection: "row",
@@ -255,12 +409,30 @@ const styles = StyleSheet.create({
     borderColor: "#e5e7eb",
     borderRadius: 14,
     backgroundColor: "#f8fafc",
-    marginBottom: 14,
+    marginBottom: 12,
     paddingHorizontal: 14,
     width: "100%",
+    minHeight: 52,
   },
   inputIcon: {
     marginRight: 10,
+  },
+  pickerWrapper: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "#e5e7eb",
+    borderRadius: 14,
+    backgroundColor: "#f8fafc",
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    width: "100%",
+    minHeight: 52,
+  },
+  picker: {
+    flex: 1,
+    color: "#111",
+    height: 50,
   },
   input: {
     flex: 1,
@@ -268,6 +440,38 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: fonts.regular,
     color: "#111",
+  },
+  inputMultiline: {
+    textAlignVertical: "top",
+    minHeight: 60,
+  },
+  inputRightBtn: {
+    padding: 4,
+  },
+  termsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    marginBottom: 16,
+    marginTop: 4,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: "#667eea",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 10,
+  },
+  checkboxChecked: {
+    backgroundColor: "#667eea",
+  },
+  termsText: {
+    fontSize: 13,
+    fontFamily: fonts.regular,
+    color: "#4b5563",
   },
   btnOuter: {
     alignSelf: "center",
@@ -294,47 +498,7 @@ const styles = StyleSheet.create({
   },
   footerLink: {
     fontSize: 13,
-    color: "#1e3a8a",
+    color: "#0c2461",
     fontFamily: fonts.bold,
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
-  modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: Platform.OS === "ios" ? 50 : 12,
-    paddingBottom: 12,
-  },
-  modalHeaderContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: "#fff",
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#fff",
   },
 });

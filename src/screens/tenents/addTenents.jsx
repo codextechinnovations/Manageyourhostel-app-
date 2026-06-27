@@ -21,7 +21,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Toast from "react-native-toast-message";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 
 const F = {
   regular: { fontFamily: "Poppins_400Regular" },
@@ -108,10 +108,10 @@ export default function AddTenantScreen({ navigation }) {
   useEffect(() => {
     const loadRooms = async () => {
       try {
-        const pgId = await getPgId();
-        if (!pgId) return;
+        const hostelId = await getHostelId();
+        if (!hostelId) return;
 
-        const res = await API.get(`/rooms?pgId=${pgId}`);
+        const res = await API.get(`/rooms?hostelId=${hostelId}`);
         let allRooms = [];
         if (res && res.data && res.data.data && Array.isArray(res.data.data)) {
           allRooms = res.data.data;
@@ -295,7 +295,7 @@ export default function AddTenantScreen({ navigation }) {
 
     try {
       setLoading(true);
-      const pgId = await getPgId();
+      const hostelId = await getHostelId();
 
       const uploadPromises = {
         govtIdFront: idProofs.govtIdFront ? uploadImageToImgBB(idProofs.govtIdFront) : Promise.resolve(null),
@@ -311,7 +311,7 @@ export default function AddTenantScreen({ navigation }) {
       keys.forEach((k, i) => (uploadedProofs[k] = uploaded[i]));
 
       const tenantData = {
-        pgId,
+        hostelId,
         name: name.trim(),
         contactnumber: phone.trim(),
         phone: phone.trim(),
@@ -365,7 +365,7 @@ export default function AddTenantScreen({ navigation }) {
     return (
       <AppLayout title={"Add New Tenant"}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
           <Text style={{ marginTop: 10 }}>Adding Tenant...</Text>
         </View>
       </AppLayout>
@@ -722,7 +722,7 @@ function SectionCard({ title, icon, children }) {
     <View style={styles.sectionCard}>
       <View style={styles.sectionHeader}>
         <View style={styles.sectionIconBox}>
-          <Ionicons name={icon} size={18} color="#1a1a4e" />
+          <Ionicons name={icon} size={18} color="#0c2461" />
         </View>
         <Text style={[styles.sectionTitle, F.bold]}>{title}</Text>
       </View>
@@ -762,7 +762,7 @@ function DateField({ label, value, onPress, placeholder, disabled }) {
         activeOpacity={0.8}
       >
         <Text style={[styles.dateFieldText, !value && styles.dateFieldPlaceholder, F.regular]}>{value || placeholder}</Text>
-        <Ionicons name="calendar-outline" size={18} color={disabled ? "#9CA3AF" : "#1a1a4e"} />
+        <Ionicons name="calendar-outline" size={18} color={disabled ? "#9CA3AF" : "#0c2461"} />
       </TouchableOpacity>
     </View>
   );
@@ -801,7 +801,7 @@ function PhotoUploader({ uri, onPress, label }) {
       ) : (
         <>
           <View style={styles.photoIconBox}>
-            <Ionicons name="person-outline" size={24} color="#1a1a4e" />
+            <Ionicons name="person-outline" size={24} color="#0c2461" />
           </View>
           <Text style={[styles.photoUploaderText, F.semibold]}>{label}</Text>
           <Text style={[styles.photoUploaderSub, F.regular]}>Tap to capture or select</Text>
@@ -837,14 +837,14 @@ const styles = StyleSheet.create({
     color: "#9CA3AF",
   },
   tabBtnTextActive: {
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
   tabIndicator: {
     position: "absolute",
     bottom: 0,
     width: "60%",
     height: 3,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     borderTopLeftRadius: 3,
     borderTopRightRadius: 3,
   },
@@ -1052,12 +1052,12 @@ const styles = StyleSheet.create({
     borderColor: "#F3F4F6",
   },
   stayTypeBtnActive: {
-    backgroundColor: "#1a1a4e",
-    borderColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
+    borderColor: "#0c2461",
   },
   stayTypeBtnActiveDaily: {
-    backgroundColor: "#6366F1",
-    borderColor: "#6366F1",
+    backgroundColor: "#0c2461",
+    borderColor: "#0c2461",
   },
   stayTypeBtnText: {
     fontSize: 13,
@@ -1111,8 +1111,8 @@ const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
   },
   freqChipActive: {
-    backgroundColor: "#1a1a4e",
-    borderColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
+    borderColor: "#0c2461",
   },
   freqChipText: {
     fontSize: 12,

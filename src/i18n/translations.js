@@ -1,7 +1,7 @@
 export default {
   en: {
     // Common
-    appName: "PGHub",
+    appName: "HostelHub",
     save: "Save",
     cancel: "Cancel",
     delete: "Delete",
@@ -126,9 +126,9 @@ export default {
     editProfile: "Edit Profile",
     name: "Name",
     address: "Address",
-    pgDetails: "PG Details",
-    pgName: "PG Name",
-    totalPg: "Number of PGs",
+    hostelDetails: "Hostel Details",
+    hostelName: "Hostel Name",
+    totalHostel: "Number of Hostels",
     
     // Validation
     selectTenant: "Select Tenant",
@@ -147,7 +147,7 @@ export default {
   },
   
   hi: {
-    appName: "PGHub",
+    appName: "HostelHub",
     save: "सहेजें",
     cancel: "रद्द करें",
     delete: "हटाएं",
@@ -270,9 +270,9 @@ export default {
     editProfile: "प्रोफाइल संपादित करें",
     name: "नाम",
     address: "पता",
-    pgDetails: "PG विवरण",
-    pgName: "PG का नाम",
-    totalPg: "PGs की संख्या",
+    hostelDetails: "Hostel विवरण",
+    hostelName: "Hostel का नाम",
+    totalHostel: "Hostels की संख्या",
     
     validation: "सत्यापन",
     selectTenant: "किरायेदार चुनें",
@@ -291,7 +291,7 @@ export default {
   },
   
   kn: {
-    appName: "PGHub",
+    appName: "HostelHub",
     save: "ಉಳಿಸಿ",
     cancel: "ರದ್ದುಮಾಡಿ",
     delete: "ಅಳಿಸಿ",
@@ -414,9 +414,9 @@ export default {
     editProfile: "ಪ್ರೊಫೈಲ್ ಸಂಪಾದಿಸಿ",
     name: "ಹೆಸರು",
     address: "ವಿಳಾಸ",
-    pgDetails: "PG ವಿವರಗಳು",
-    pgName: "PG ಹೆಸರು",
-    totalPg: "PGs ಸಂಖ್ಯೆ",
+    hostelDetails: "Hostel ವಿವರಗಳು",
+    hostelName: "Hostel ಹೆಸರು",
+    totalHostel: "Hostels ಸಂಖ್ಯೆ",
     
     validation: "ಮೌಲ್ಯೀಕರಣ",
     selectTenant: "ಬಾಡಿಗೆದಾರ ಆಯ್ಕೆಮಾಡಿ",
@@ -435,7 +435,7 @@ export default {
   },
   
   te: {
-    appName: "PGHub",
+    appName: "HostelHub",
     save: "సేవ్",
     cancel: "రద్దు",
     delete: "తొలగించు",
@@ -558,9 +558,9 @@ export default {
     editProfile: "ప్రొఫైల్ సంపాదించు",
     name: "పేరు",
     address: "చిరునామా",
-    pgDetails: "PG వివరాలు",
-    pgName: "PG పేరు",
-    totalPg: "PGs సంఖ్య",
+    hostelDetails: "Hostel వివరాలు",
+    hostelName: "Hostel పేరు",
+    totalHostel: "Hostels సంఖ్య",
     
     validation: "ధృవీకరణ",
     selectTenant: "తనుబాబు ఎంచుకోండి",
@@ -579,7 +579,7 @@ export default {
   },
   
   ta: {
-    appName: "PGHub",
+    appName: "HostelHub",
     save: "சேமி",
     cancel: "ரத்து",
     delete: "நீக்கு",
@@ -702,9 +702,9 @@ export default {
     editProfile: "சுயவிவரம் திருத்து",
     name: "பெயர்",
     address: "முகவரி",
-    pgDetails: "PG விவரங்கள்",
-    pgName: "PG பெயர்",
-    totalPg: "PGs எண்ணிக்கை",
+    hostelDetails: "Hostel விவரங்கள்",
+    hostelName: "Hostel பெயர்",
+    totalHostel: "Hostels எண்ணிக்கை",
     
     validation: "சரிபார்ப்பு",
     selectTenant: "வாடகையாளர் தேர்வு",

@@ -1,5 +1,5 @@
 /**
- * MY PG — Premium Splash Screen
+ * MY Hostel — Premium Splash Screen
  * React Native / Expo  |  built-in Animated only, no reanimated
  *
  * Install:
@@ -29,9 +29,9 @@ const { width } = Dimensions.get('window');
 
 // ─── Palette ──────────────────────────────────────────────────────────────────
 const C = {
-  bg0:  '#0a0a2e',
-  bg1:  '#12205a',
-  bg2:  '#0d3a6e',
+  bg0:  '#0c2461',
+  bg1:  '#0c2461',
+  bg2:  '#0c2461',
   white: '#FFFFFF',
   w15:  'rgba(255,255,255,0.15)',
   w30:  'rgba(255,255,255,0.30)',
@@ -73,16 +73,16 @@ function CornerDot({ style, delay }) {
 export default function SplashScreen({ navigation }) {
   const [showLogo, setShowLogo] = useState(false);
 
-  // "MANAGE YOUR PG" words
+  // "MANAGE YOUR Hostel" words
   const wordAnims = [0, 1, 2].map(() => ({
     opacity: useRef(new Animated.Value(0)).current,
     y:       useRef(new Animated.Value(30)).current,
   }));
 
-  // "MY PG"
-  const myPgOpacity = useRef(new Animated.Value(0)).current;
-  const myPgScale   = useRef(new Animated.Value(0.9)).current;
-  const myPgY       = useRef(new Animated.Value(14)).current;
+  // "MY Hostel"
+  const myHostelOpacity = useRef(new Animated.Value(0)).current;
+  const myHostelScale   = useRef(new Animated.Value(0.9)).current;
+  const myHostelY       = useRef(new Animated.Value(14)).current;
 
   // Logo
   const logoOpacity = useRef(new Animated.Value(0)).current;
@@ -118,10 +118,10 @@ export default function SplashScreen({ navigation }) {
     orbLoop.start();
 
     // ── TIMELINE ──────────────────────────────────────────────────────────
-    // 0 ms    → "MANAGE YOUR PG" stagger in
+    // 0 ms    → "MANAGE YOUR Hostel" stagger in
     // 1500 ms → all words fade + drift up together (smooth exit)
-    // 2100 ms → "MY PG" fades + scales in
-    // 3200 ms → "MY PG" gently fades + drifts up out
+    // 2100 ms → "MY Hostel" fades + scales in
+    // 3200 ms → "MY Hostel" gently fades + drifts up out
     // 3700 ms → logo, glow, shimmer, tagline
     // 6800 ms → navigate to Login
     // ─────────────────────────────────────────────────────────────────────
@@ -144,20 +144,20 @@ export default function SplashScreen({ navigation }) {
       ).start();
     }, 1500);
 
-    // Step 3 — "MY PG" in
+    // Step 3 — "MY Hostel" in
     const t2 = setTimeout(() => {
       Animated.parallel([
-        timed(myPgOpacity, 1, 580, easeOut),
-        timed(myPgScale,   1, 580, easeOut),
-        timed(myPgY,       0, 580, easeOut),
+        timed(myHostelOpacity, 1, 580, easeOut),
+        timed(myHostelScale,   1, 580, easeOut),
+        timed(myHostelY,       0, 580, easeOut),
       ]).start();
     }, 2100);
 
-    // Step 4 — "MY PG" out (drift up gently before logo takes over)
+    // Step 4 — "MY Hostel" out (drift up gently before logo takes over)
     const t3 = setTimeout(() => {
       Animated.parallel([
-        timed(myPgOpacity, 0,   380, easeIn),
-        timed(myPgY,      -18,  380, easeIn),
+        timed(myHostelOpacity, 0,   380, easeIn),
+        timed(myHostelY,      -18,  380, easeIn),
       ]).start();
     }, 3200);
 
@@ -240,9 +240,9 @@ export default function SplashScreen({ navigation }) {
         {/* ── Fixed-height text zone — prevents layout jump on swap */}
         <View style={styles.textZone}>
 
-          {/* "MANAGE YOUR PG" */}
+          {/* "MANAGE YOUR Hostel" */}
           <View style={styles.wordsRow} pointerEvents="none">
-            {['MANAGE', 'YOUR', 'PG'].map((word, i) => (
+            {['MANAGE', 'YOUR', 'Hostel'].map((word, i) => (
               <Animated.Text
                 key={word}
                 style={[
@@ -256,14 +256,14 @@ export default function SplashScreen({ navigation }) {
             ))}
           </View>
 
-          {/* "MY PG" — overlaid in same zone */}
+          {/* "MY Hostel" — overlaid in same zone */}
           <Animated.Text
             style={[
-              styles.myPgText,
-              { opacity: myPgOpacity, transform: [{ scale: myPgScale }, { translateY: myPgY }] },
+              styles.myHostelText,
+              { opacity: myHostelOpacity, transform: [{ scale: myHostelScale }, { translateY: myHostelY }] },
             ]}
           >
-            MY PG
+            MY Hostel
           </Animated.Text>
 
         </View>
@@ -301,7 +301,7 @@ export default function SplashScreen({ navigation }) {
           <Animated.View
             style={[styles.taglineWrapper, { opacity: tagOpacity, transform: [{ translateY: tagY }] }]}
           >
-            <Text style={styles.tagline}>Manage Your PG Business Effortlessly</Text>
+            <Text style={styles.tagline}>Manage Your Hostel Business Effortlessly</Text>
             <Animated.View style={[styles.underline, { width: lineWidth }]} />
           </Animated.View>
         )}
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 12,
   },
 
-  myPgText: {
+  myHostelText: {
     position: 'absolute',
     fontSize: 42,
     fontFamily: 'Lato_900Black',

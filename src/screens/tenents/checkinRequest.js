@@ -17,7 +17,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Picker } from "@react-native-picker/picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
 
 const CheckinRequest = () => {
@@ -67,10 +67,10 @@ const CheckinRequest = () => {
 
     const fetchRooms = async () => {
         try {
-            const pgId = await getPgId();
-            if (!pgId) return;
+            const hostelId = await getHostelId();
+            if (!hostelId) return;
 
-            const res = await API.get(`/rooms?pgId=${pgId}`);
+            const res = await API.get(`/rooms?hostelId=${hostelId}`);
             let roomData = [];
 
             if (res && res.data) {
@@ -93,10 +93,10 @@ const availableRooms = roomData.filter((room) => {
 
     const fetchBankAccount = async () => {
         try {
-            const pgId = await getPgId();
-            if (!pgId) return;
+            const hostelId = await getHostelId();
+            if (!hostelId) return;
 
-            const res = await API.get(`/bank-accounts?pgId=${pgId}`);
+            const res = await API.get(`/bank-accounts?hostelId=${hostelId}`);
 
             if (res && res.data && res.data.data) {
                 setBankAccount(res.data.data);
@@ -610,7 +610,7 @@ const availableRooms = roomData.filter((room) => {
                 title={"Check-In Requests"}
             >
                 <View style={styles.center}>
-                    <ActivityIndicator size="large" color="#0f2744" />
+                    <ActivityIndicator size="large" color="#0c2461" />
                     <Text style={{ marginTop: 10, color: "#64748b", fontSize: 14 }}>
                         Loading Requests...
                     </Text>
@@ -719,8 +719,8 @@ const availableRooms = roomData.filter((room) => {
                     <RefreshControl
                         refreshing={refreshing}
                         onRefresh={onRefresh}
-                        colors={["#0f2744"]}
-                        tintColor="#0f2744"
+                        colors={["#0c2461"]}
+                        tintColor="#0c2461"
                     />
                 }
                 contentContainerStyle={styles.listContent}
@@ -1111,7 +1111,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
         borderWidth: 1,
         borderColor: "#f1f5f9",
-        shadowColor: "#0f2744",
+        shadowColor: "#0c2461",
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.06,
         shadowRadius: 12,

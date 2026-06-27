@@ -54,7 +54,7 @@ const NewVersionModal = ({ info, onClose }) => {
                 <Text style={styles.colValue}>{local?.versionName || "—"}</Text>
                 <Text style={styles.colMeta}>({local?.versionCode || 0})</Text>
               </View>
-              <Ionicons name="arrow-forward" size={20} color="#2d2d7e" />
+              <Ionicons name="arrow-forward" size={20} color="#0e7490" />
               <View style={styles.col}>
                 <Text style={styles.colLabel}>Latest</Text>
                 <Text style={styles.colValue}>{remote?.versionName || "—"}</Text>
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   },
   col: { alignItems: "center", flex: 1 },
   colLabel: { fontSize: 11, color: "#6b7280", marginBottom: 4 },
-  colValue: { fontSize: 18, fontWeight: "700", color: "#0b1660" },
+  colValue: { fontSize: 18, fontWeight: "700", color: "#0c2461" },
   colMeta: { fontSize: 11, color: "#6b7280", marginTop: 2 },
   notesBox: {
     backgroundColor: "#f3f4f6",
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   notesTitle: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#0b1660",
+    color: "#0c2461",
     marginBottom: 4,
   },
   notesText: { fontSize: 12, color: "#374151", lineHeight: 18 },
@@ -177,12 +177,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   updateBtn: {
-    backgroundColor: "#2d2d7e",
+    backgroundColor: "#0e7490",
     paddingVertical: 13,
     borderRadius: 12,
     alignItems: "center",
   },
-  updateBtnFull: { backgroundColor: "#1e3a8a" },
+  updateBtnFull: { backgroundColor: "#0c2461" },
   updateBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
   laterBtn: { alignItems: "center", paddingVertical: 8 },
   laterText: { color: "#6b7280", fontSize: 14, fontWeight: "500" },

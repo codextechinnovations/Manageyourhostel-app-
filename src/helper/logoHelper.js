@@ -25,7 +25,7 @@ const downloadLogoToBase64 = async (logoUrl, fileName) => {
     await FileSystem.downloadAsync(logoUrl, fileUri);
     return await getBase64FromUri(fileUri);
   } catch (e) {
-    console.log("Error downloading PG logo:", e);
+    console.log("Error downloading Hostel logo:", e);
     return null;
   }
 };
@@ -34,83 +34,97 @@ export const getAppLogoBase64 = async () => {
   try {
     const asset = Image.resolveAssetSource(APP_LOGO_SOURCE);
     if (!asset?.uri) return null;
-    return await getBase64FromUri(asset.uri);
+
+    let uri = asset.uri;
+    // In dev mode the asset URI is a packager URL (http://...), which
+    // FileSystem.readAsStringAsync cannot read directly. Download it to
+    // the cache first so it works in both dev and production builds.
+    if (uri.startsWith("http://") || uri.startsWith("https://")) {
+      const cachedUri = FileSystem.cacheDirectory + "app_logo.png";
+      const { uri: downloadedUri } = await FileSystem.downloadAsync(
+        uri,
+        cachedUri,
+      );
+      uri = downloadedUri;
+    }
+
+    return await getBase64FromUri(uri);
   } catch (e) {
     console.log("Error getting app logo:", e);
     return null;
   }
 };
 
-const fetchPgFromServer = async (pgId) => {
-  if (!pgId) return null;
+const fetchHostelFromServer = async (hostelId) => {
+  if (!hostelId) return null;
   try {
-    const res = await API.get(`/pg/${pgId}`);
-    const pg = res?.data?.data || res?.data;
-    return pg || null;
+    const res = await API.get(`/hostel/${hostelId}`);
+    const hostel = res?.data?.data || res?.data;
+    return hostel || null;
   } catch (e) {
-    console.log("Error fetching PG from server:", e);
+    console.log("Error fetching Hostel from server:", e);
     return null;
   }
 };
 
-const updateStoredPg = async (pg) => {
-  if (!pg?._id) return;
+const updateStoredHostel = async (hostel) => {
+  if (!hostel?._id) return;
   try {
-    const pgs = await AsyncStorage.getItem("pgs");
-    const parsedPgs = safeParse(pgs, []);
-    const idx = parsedPgs.findIndex((p) => p._id === pg._id);
-    const updatedPg = {
-      ...(idx >= 0 ? parsedPgs[idx] : {}),
-      _id: pg._id,
-      name: pg.name,
-      address: pg.address,
-      city: pg.city,
-      area: pg.area,
-      type: pg.type,
-      qrCode: pg.qrCode,
-      logo: pg.logo,
-      checkin_url: pg.checkin_url,
-      isVerified: pg.isVerified,
-      totalRooms: pg.totalRooms,
-      longTermRent: pg.longTermRent,
-      shortTermRent: pg.shortTermRent,
+    const hostels = await AsyncStorage.getItem("hostels");
+    const parsedHostels = safeParse(hostels, []);
+    const idx = parsedHostels.findIndex((p) => p._id === hostel._id);
+    const updatedHostel = {
+      ...(idx >= 0 ? parsedHostels[idx] : {}),
+      _id: hostel._id,
+      name: hostel.name,
+      address: hostel.address,
+      city: hostel.city,
+      area: hostel.area,
+      type: hostel.type,
+      qrCode: hostel.qrCode,
+      logo: hostel.logo,
+      checkin_url: hostel.checkin_url,
+      isVerified: hostel.isVerified,
+      totalRooms: hostel.totalRooms,
+      longTermRent: hostel.longTermRent,
+      shortTermRent: hostel.shortTermRent,
     };
-    if (idx >= 0) parsedPgs[idx] = updatedPg;
-    else parsedPgs.push(updatedPg);
-    await AsyncStorage.setItem("pgs", JSON.stringify(parsedPgs));
+    if (idx >= 0) parsedHostels[idx] = updatedHostel;
+    else parsedHostels.push(updatedHostel);
+    await AsyncStorage.setItem("hostels", JSON.stringify(parsedHostels));
   } catch (e) {
-    console.log("Error updating stored PG:", e);
+    console.log("Error updating stored Hostel:", e);
   }
 };
 
-export const getPgLogoBase64 = async (pgId) => {
+export const getHostelLogoBase64 = async (hostelId) => {
   try {
     let logoUrl = null;
 
     // 1. Try logo URL from AsyncStorage first
-    const pgs = await AsyncStorage.getItem("pgs");
-    const parsedPgs = safeParse(pgs, []);
-    const storedPg = parsedPgs.find((p) => p._id === pgId) || parsedPgs[0];
-    logoUrl = storedPg?.logo;
+    const hostels = await AsyncStorage.getItem("hostels");
+    const parsedHostels = safeParse(hostels, []);
+    const storedHostel = parsedHostels.find((p) => p._id === hostelId) || parsedHostels[0];
+    logoUrl = storedHostel?.logo;
 
-    // 2. If not in AsyncStorage, fetch PG from server
-    if (!logoUrl && pgId) {
-      const serverPg = await fetchPgFromServer(pgId);
-      if (serverPg?.logo) {
-        logoUrl = serverPg.logo;
-        await updateStoredPg(serverPg);
+    // 2. If not in AsyncStorage, fetch Hostel from server
+    if (!logoUrl && hostelId) {
+      const serverHostel = await fetchHostelFromServer(hostelId);
+      if (serverHostel?.logo) {
+        logoUrl = serverHostel.logo;
+        await updateStoredHostel(serverHostel);
       }
     }
 
     // 3. Download logo and convert to base64
     if (logoUrl) {
-      const base64 = await downloadLogoToBase64(logoUrl, "pg_logo.png");
+      const base64 = await downloadLogoToBase64(logoUrl, "hostel_logo.png");
       if (base64) return base64;
     }
 
     return await getAppLogoBase64();
   } catch (e) {
-    console.log("Error getting PG logo:", e);
+    console.log("Error getting Hostel logo:", e);
     return getAppLogoBase64();
   }
 };

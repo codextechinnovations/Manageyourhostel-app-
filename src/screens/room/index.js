@@ -18,7 +18,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === "android") {
@@ -54,13 +54,13 @@ export default function RoomsScreen({ navigation }) {
   const loadRooms = async () => {
     try {
       setLoading(true);
-      const pgId = await getPgId();
-      if (!pgId) {
+      const hostelId = await getHostelId();
+      if (!hostelId) {
         setLoading(false);
         setRooms([]);
         return;
       }
-      const res = await API.get(`/rooms?pgId=${pgId}`);
+      const res = await API.get(`/rooms?hostelId=${hostelId}`);
       let roomsData = [];
       if (res) {
         if (res.data && res.data.data && Array.isArray(res.data.data)) {
@@ -207,7 +207,7 @@ export default function RoomsScreen({ navigation }) {
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
         >
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -227,7 +227,7 @@ export default function RoomsScreen({ navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#1a1a4e"]}
+            colors={["#0c2461"]}
           />
         }
       >
@@ -244,7 +244,7 @@ export default function RoomsScreen({ navigation }) {
             <Text style={styles.summaryLabel}>Occupied</Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={[styles.summaryValue, { color: "#3B82F6" }]}>
+            <Text style={[styles.summaryValue, { color: "#0c2461" }]}>
               {partialRooms}
             </Text>
             <Text style={styles.summaryLabel}>Partial</Text>
@@ -285,7 +285,7 @@ export default function RoomsScreen({ navigation }) {
               <Ionicons
                 name={showStatusDropdown ? "chevron-up" : "chevron-down"}
                 size={18}
-                color="#1a1a4e"
+                color="#0c2461"
               />
             </TouchableOpacity>
 
@@ -338,7 +338,7 @@ export default function RoomsScreen({ navigation }) {
               <Ionicons
                 name={showFloorDropdown ? "chevron-up" : "chevron-down"}
                 size={18}
-                color="#1a1a4e"
+                color="#0c2461"
               />
             </TouchableOpacity>
 
@@ -381,10 +381,17 @@ export default function RoomsScreen({ navigation }) {
         {/* Add Room */}
         <TouchableOpacity
           onPress={() => navigation.navigate("AddRoom")}
-          style={styles.addBtn}
+          activeOpacity={0.85}
         >
-          <Ionicons name="add" size={18} color="#fff" />
-          <Text style={styles.addText}> Add New Room</Text>
+          <LinearGradient
+            colors={PRIMARY_GRADIENT}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.addBtn}
+          >
+            <Ionicons name="add" size={18} color="#fff" />
+            <Text style={styles.addText}> Add New Room</Text>
+          </LinearGradient>
         </TouchableOpacity>
 
         <Text style={styles.sectionTitle}>All Rooms</Text>
@@ -403,7 +410,7 @@ export default function RoomsScreen({ navigation }) {
             status === "Occupied"
               ? "#16A34A"
               : status === "Partial"
-                ? "#3B82F6"
+                ? "#0c2461"
                 : "#F59E0B";
 
           return (
@@ -448,7 +455,7 @@ export default function RoomsScreen({ navigation }) {
                           status === "Vacant"
                             ? { color: "#92400E" }
                             : status === "Partial"
-                              ? { color: "#1E40AF" }
+                              ? { color: "#0c2461" }
                               : { color: "#166534" },
                         ]}
                       >
@@ -510,7 +517,7 @@ export default function RoomsScreen({ navigation }) {
                           <Ionicons
                             name="cash-outline"
                             size={18}
-                            color="#7C3AED"
+                            color="#0c2461"
                           />
                         </View>
                         <View>
@@ -589,7 +596,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 20,
     marginBottom: 16,
-    shadowColor: "#1a1a4e",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -605,14 +612,13 @@ const styles = StyleSheet.create({
   revenueSub: { color: "#C7D2FE", fontSize: 12 },
 
   addBtn: {
-    backgroundColor: "#1a1a4e",
     padding: 14,
     borderRadius: 16,
     alignItems: "center",
     marginBottom: 16,
     flexDirection: "row",
     justifyContent: "center",
-    shadowColor: "#1a1a4e",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -716,7 +722,7 @@ const styles = StyleSheet.create({
 
   // Navigate Button inside Expanded View
   viewDetailsBtn: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     paddingVertical: 12,
     borderRadius: 12,
     flexDirection: "row",
@@ -809,7 +815,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   dropdownItemTextActive: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontWeight: "700",
   },
 });

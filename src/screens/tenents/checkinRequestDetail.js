@@ -14,7 +14,7 @@ import { Ionicons, FontAwesome5, MaterialIcons } from "@expo/vector-icons";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
 
 const CheckinRequestDetail = ({ route, navigation }) => {
@@ -32,10 +32,10 @@ const CheckinRequestDetail = ({ route, navigation }) => {
 
   const fetchRooms = async () => {
     try {
-      const pgId = await getPgId();
-      if (!pgId) return;
+      const hostelId = await getHostelId();
+      if (!hostelId) return;
 
-      const res = await API.get(`/rooms?pgId=${pgId}`);
+      const res = await API.get(`/rooms?hostelId=${hostelId}`);
       let roomData = [];
 
       if (res && res.data) {
@@ -58,10 +58,10 @@ const CheckinRequestDetail = ({ route, navigation }) => {
 
   const fetchBankAccount = async () => {
     try {
-      const pgId = await getPgId();
-      if (!pgId) return;
+      const hostelId = await getHostelId();
+      if (!hostelId) return;
 
-      const res = await API.get(`/bank-accounts?pgId=${pgId}`);
+      const res = await API.get(`/bank-accounts?hostelId=${hostelId}`);
 
       if (res && res.data && res.data.data) {
         setBankAccount(res.data.data);
@@ -285,7 +285,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         style={styles.container}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#0c2461"]} />}
       >
         {/* ── PROFILE HEADER ── */}
         <View style={styles.profileCard}>
@@ -432,7 +432,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         {/* ── CONTACT DETAILS ── */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="people-outline" size={16} color="#0f2744" />
+            <Ionicons name="people-outline" size={16} color="#0c2461" />
             <Text style={styles.sectionTitle}>Contact Details</Text>
           </View>
 
@@ -461,7 +461,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         {/* ── ADDRESS ── */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="location-outline" size={16} color="#0f2744" />
+            <Ionicons name="location-outline" size={16} color="#0c2461" />
             <Text style={styles.sectionTitle}>Permanent Address</Text>
           </View>
           <Text style={styles.addressText}>{request.address}</Text>
@@ -470,7 +470,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         {/* ── OCCUPATION ── */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="briefcase-outline" size={16} color="#0f2744" />
+            <Ionicons name="briefcase-outline" size={16} color="#0c2461" />
             <Text style={styles.sectionTitle}>Occupation Details</Text>
           </View>
 
@@ -491,7 +491,7 @@ const CheckinRequestDetail = ({ route, navigation }) => {
         {/* ── DOCUMENTS ── */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="document-text-outline" size={16} color="#0f2744" />
+            <Ionicons name="document-text-outline" size={16} color="#0c2461" />
             <Text style={styles.sectionTitle}>Documents</Text>
           </View>
 
@@ -809,7 +809,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "#f1f5f9",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
     shadowRadius: 14,
@@ -1049,7 +1049,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "#f1f5f9",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,

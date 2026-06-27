@@ -17,14 +17,15 @@ import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
 import { showAlert } from "../../services/alertService";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { isValidHostelId } from "../../helper/hostelHelper";
 
-const THEME_COLORS = ["#dc2626", "#b91c1c", "#7f1d1d"];
+const THEME_COLORS = ["#0c2461", "#0e7490", "#0891b2"];
 const SendNotice = ({ navigation }) => {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [tenantType, setTenantType] = useState("active");
-  const [pgId, setPgId] = useState("");
-  const [pgs, setPgs] = useState([]);
+  const [hostelId, setHostelId] = useState("");
+  const [hostels, setHostels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [sendEmail, setSendEmail] = useState(true);
   const [sendWhatsApp, setSendWhatsApp] = useState(false);
@@ -32,37 +33,44 @@ const SendNotice = ({ navigation }) => {
   const [estimatedCount, setEstimatedCount] = useState(0);
 
   useEffect(() => {
-    loadPGs();
+    loadHostels();
   }, []);
 
   useEffect(() => {
-    if (pgId) {
+    if (isValidHostelId(hostelId)) {
       loadWalletBalance();
+    } else {
+      setWalletBalance(0);
     }
-  }, [pgId]);
+  }, [hostelId]);
 
   useEffect(() => {
     estimateTenantCount();
-  }, [tenantType, pgId]);
+  }, [tenantType, hostelId]);
 
-  const loadPGs = async () => {
+  const loadHostels = async () => {
     try {
-      const stored = await AsyncStorage.getItem("pgs");
+      const stored = await AsyncStorage.getItem("hostels");
       if (stored) {
         const parsed = JSON.parse(stored);
-        setPgs(parsed || []);
+        setHostels(parsed || []);
         if (parsed.length > 0) {
-          setPgId(parsed[0]._id || parsed[0].id || "");
+          const firstId = parsed[0]._id || parsed[0].id || "";
+          setHostelId(isValidHostelId(firstId) ? firstId : "");
         }
       }
     } catch (e) {
-      console.log("Error loading PGs:", e);
+      console.log("Error loading Hostels:", e);
     }
   };
 
   const loadWalletBalance = async () => {
     try {
-      const res = await API.get(`/wallet/${pgId}`);
+      if (!isValidHostelId(hostelId)) {
+        setWalletBalance(0);
+        return;
+      }
+      const res = await API.get(`/wallet/${hostelId}`);
       const wallet = res?.data?.data;
       if (wallet) {
         setWalletBalance(wallet.balance || 0);
@@ -76,7 +84,7 @@ const SendNotice = ({ navigation }) => {
   const estimateTenantCount = async () => {
     try {
       const params = { status: tenantType, limit: 1000 };
-      if (pgId) params.pgId = pgId;
+      if (isValidHostelId(hostelId)) params.hostelId = hostelId;
       const res = await API.get("/tenants", { params });
       const list = res?.data?.data || [];
       setEstimatedCount(Array.isArray(list) ? list.length : 0);
@@ -108,8 +116,8 @@ const SendNotice = ({ navigation }) => {
         sendWhatsApp,
       };
 
-      if (pgId) {
-        payload.pgId = pgId;
+      if (isValidHostelId(hostelId)) {
+        payload.hostelId = hostelId;
       }
 
       const res = await API.post("/email/bulk", payload);
@@ -197,21 +205,21 @@ const SendNotice = ({ navigation }) => {
                 </Picker>
               </View>
 
-              {pgs.length > 1 && (
+              {hostels.length > 1 && (
                 <>
-                  <Text style={[styles.label, { marginTop: 16 }]}>Select PG (Optional)</Text>
+                  <Text style={[styles.label, { marginTop: 16 }]}>Select Hostel (Optional)</Text>
                   <View style={styles.pickerContainer}>
                     <Picker
-                      selectedValue={pgId}
-                      onValueChange={(value) => setPgId(value)}
+                      selectedValue={hostelId}
+                      onValueChange={(value) => setHostelId(value)}
                       style={styles.picker}
                     >
-                      <Picker.Item label="All PGs" value="" />
-                      {pgs.map((pg) => (
+                      <Picker.Item label="All Hostels" value="" />
+                      {hostels.map((hostel) => (
                         <Picker.Item
-                          key={pg._id || pg.id}
-                          label={pg.name || "PG"}
-                          value={pg._id || pg.id}
+                          key={hostel._id || hostel.id}
+                          label={hostel.name || "Hostel"}
+                          value={hostel._id || hostel.id}
                         />
                       ))}
                     </Picker>
@@ -228,7 +236,7 @@ const SendNotice = ({ navigation }) => {
                 <Ionicons
                   name={sendEmail ? "checkbox-outline" : "square-outline"}
                   size={22}
-                  color={sendEmail ? "#1a1a4e" : "#9ca3af"}
+                  color={sendEmail ? "#0c2461" : "#9ca3af"}
                 />
                 <Text style={styles.checkLabel}>Email</Text>
               </TouchableOpacity>
@@ -241,7 +249,7 @@ const SendNotice = ({ navigation }) => {
                 <Ionicons
                   name={sendWhatsApp ? "checkbox-outline" : "square-outline"}
                   size={22}
-                  color={sendWhatsApp ? "#1a1a4e" : "#9ca3af"}
+                  color={sendWhatsApp ? "#0c2461" : "#9ca3af"}
                 />
                 <View style={styles.checkLabelContainer}>
                   <Text style={styles.checkLabel}>WhatsApp</Text>
@@ -251,7 +259,7 @@ const SendNotice = ({ navigation }) => {
 
               {sendWhatsApp && (
                 <View style={styles.creditBox}>
-                  <Ionicons name="wallet-outline" size={18} color="#1a1a4e" />
+                  <Ionicons name="wallet-outline" size={18} color="#0c2461" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.creditText}>
                       Estimated usage: <Text style={styles.creditHighlight}>{estimatedCount} credit{estimatedCount === 1 ? "" : "s"}</Text>
@@ -327,7 +335,7 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#1a1a4e",
+    color: "#0c2461",
     marginBottom: 4,
   },
   subHeading: {
@@ -433,7 +441,7 @@ const styles = StyleSheet.create({
   },
   creditHighlight: {
     fontWeight: "700",
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
   creditBalance: {
     fontSize: 13,

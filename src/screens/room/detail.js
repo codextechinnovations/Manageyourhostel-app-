@@ -241,7 +241,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
         >
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -290,7 +290,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
       </View>
 
       <View style={styles.countPill}>
-        <Ionicons name="people-outline" size={14} color="#1a1a4e" />
+        <Ionicons name="people-outline" size={14} color="#0c2461" />
         <Text style={[styles.countPillText, F.semibold]}>
           {filteredTenants.length} Current Tenants
         </Text>
@@ -351,7 +351,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
               <Ionicons
                 name="open-outline"
                 size={16}
-                color="#1a1a4e"
+                color="#0c2461"
                 style={{ marginLeft: 4 }}
               />
             </View>
@@ -361,7 +361,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
                 navigation.navigate("AddPayment", { tenantId: t._id || t.id })
               }
             >
-              <Ionicons name="add" size={16} color="#1a1a4e" />
+              <Ionicons name="add" size={16} color="#0c2461" />
               <Text style={[styles.duesBtnText, F.semibold]}>Dues</Text>
             </TouchableOpacity>
           </View>
@@ -406,7 +406,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
               </Text>
             </View>
             <TouchableOpacity style={styles.shareBtn} onPress={handleShareRoom}>
-              <Ionicons name="share-outline" size={14} color="#1a1a4e" />
+              <Ionicons name="share-outline" size={14} color="#0c2461" />
               <Text style={[styles.shareText, F.semibold]}>Share</Text>
             </TouchableOpacity>
           </View>
@@ -423,17 +423,24 @@ export default function RoomDetailsScreen({ route, navigation }) {
 
           <View style={styles.infoActionsRow}>
             <View style={styles.occupancyPill}>
-              <Ionicons name="bed-outline" size={14} color="#1a1a4e" />
+              <Ionicons name="bed-outline" size={14} color="#0c2461" />
               <Text style={[styles.occupancyText, F.medium]}>
                 {occupied}/{capacity} Occupied
               </Text>
             </View>
             <TouchableOpacity
-              style={styles.addTenantBtn}
+              activeOpacity={0.85}
               onPress={() => navigation.navigate("AddTenent", { roomId: id })}
             >
-              <Ionicons name="add" size={16} color="#fff" />
-              <Text style={[styles.addTenantText, F.semibold]}>Add Tenant</Text>
+              <LinearGradient
+                colors={PRIMARY_GRADIENT}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.addTenantBtn}
+              >
+                <Ionicons name="add" size={16} color="#fff" />
+                <Text style={[styles.addTenantText, F.semibold]}>Add Tenant</Text>
+              </LinearGradient>
             </TouchableOpacity>
           </View>
         </View>
@@ -451,7 +458,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
               <Ionicons
                 name={detailsExpanded ? "chevron-up" : "chevron-down"}
                 size={20}
-                color="#1a1a4e"
+                color="#0c2461"
               />
             </View>
           </TouchableOpacity>
@@ -524,23 +531,37 @@ export default function RoomDetailsScreen({ route, navigation }) {
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.saveBtn}
+                    activeOpacity={0.85}
                     onPress={handleSaveRoom}
                     disabled={saving}
                   >
-                    {saving ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>
-                    )}
+                    <LinearGradient
+                      colors={PRIMARY_GRADIENT}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.saveBtn}
+                    >
+                      {saving ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>
+                      )}
+                    </LinearGradient>
                   </TouchableOpacity>
                 </View>
               ) : (
                 <TouchableOpacity
-                  style={styles.editMainBtn}
+                  activeOpacity={0.85}
                   onPress={() => setIsEditing(true)}
                 >
-                  <Text style={[styles.editMainBtnText, F.bold]}>Edit</Text>
+                  <LinearGradient
+                    colors={PRIMARY_GRADIENT}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.editMainBtn}
+                  >
+                    <Text style={[styles.editMainBtnText, F.bold]}>Edit</Text>
+                  </LinearGradient>
                 </TouchableOpacity>
               )}
             </View>
@@ -588,7 +609,7 @@ export default function RoomDetailsScreen({ route, navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#1a1a4e"]}
+            colors={["#0c2461"]}
           />
         }
       >
@@ -683,7 +704,7 @@ function DetailDropdown({ label, value, edit, options, onSelect }) {
                         {opt}
                       </Text>
                       {value === opt && (
-                        <Ionicons name="checkmark" size={18} color="#1a1a4e" />
+                        <Ionicons name="checkmark" size={18} color="#0c2461" />
                       )}
                     </TouchableOpacity>
                   ))}
@@ -751,7 +772,7 @@ const styles = StyleSheet.create({
     color: "#6B7280",
   },
   tabTextActive: {
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
   tabIndicator: {
     position: "absolute",
@@ -759,7 +780,7 @@ const styles = StyleSheet.create({
     left: "15%",
     right: "15%",
     height: 3,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     borderRadius: 2,
   },
 
@@ -795,7 +816,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   countPillText: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontSize: 13,
   },
 
@@ -822,7 +843,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -881,21 +902,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   duesText: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontSize: 14,
   },
   duesBtn: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#1a1a4e",
+    borderColor: "#0c2461",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 6,
     gap: 4,
   },
   duesBtnText: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontSize: 13,
   },
 
@@ -934,7 +955,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   shareText: {
-    color: "#1a1a4e",
+    color: "#0c2461",
     fontSize: 12,
   },
   infoRowCompact: {
@@ -991,7 +1012,6 @@ const styles = StyleSheet.create({
   addTenantBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1a1a4e",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
@@ -1019,7 +1039,7 @@ const styles = StyleSheet.create({
   },
   detailsTitle: {
     fontSize: 16,
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
   detailsHeaderRight: {
     flexDirection: "row",
@@ -1067,7 +1087,7 @@ const styles = StyleSheet.create({
   },
   detailInputWrap: {
     borderWidth: 1,
-    borderColor: "#1a1a4e",
+    borderColor: "#0c2461",
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1142,7 +1162,6 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     flex: 2,
-    backgroundColor: "#1a1a4e",
     padding: 14,
     borderRadius: 14,
     alignItems: "center",
@@ -1152,7 +1171,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   editMainBtn: {
-    backgroundColor: "#1a1a4e",
     padding: 16,
     borderRadius: 14,
     alignItems: "center",

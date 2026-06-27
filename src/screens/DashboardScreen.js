@@ -19,7 +19,7 @@ import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 import { registerForPushNotificationsAsync } from "../utils/notifications";
 import API from "../services/api";
-import { getPgId } from "../helper/pgHelper";
+import { getHostelId, isValidHostelId } from "../helper/hostelHelper";
 import { useLanguage } from "../i18n/LanguageContext";
 import { safeParse } from "../helper/safeParse";
 
@@ -31,7 +31,7 @@ const F = {
   extrabold: { fontFamily: "Poppins_800ExtraBold" },
 };
 
-const HERO_GRADIENT = ["#1a1a4e", "#2d2d7e", "#1e3a8a"];
+const HERO_GRADIENT = ["#0c2461", "#075064", "#0c7e9b"];
 
 export default function DashboardScreen({ navigation }) {
   const { t } = useLanguage();
@@ -45,7 +45,7 @@ export default function DashboardScreen({ navigation }) {
   const [profit, setProfit] = useState(0);
   const [occupancy, setOccupancy] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedPG, setSelectedPG] = useState(null);
+  const [selectedHostel, setSelectedHostel] = useState(null);
   const [activeTab, setActiveTab] = useState("Dashboard");
   const [collectedPct, setCollectedPct] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -60,24 +60,24 @@ export default function DashboardScreen({ navigation }) {
   }, []);
   useFocusEffect(
     useCallback(() => {
-      loadPG();
+      loadHostel();
       loadDashboardData();
     }, [drawerOpen]),
   );
 
-  const loadPG = async () => {
+  const loadHostel = async () => {
     try {
-      const storedPGs = await AsyncStorage.getItem("pgs");
-      const selectedId = await AsyncStorage.getItem("pg_id");
-      if (!storedPGs) return;
-      const parsed = safeParse(storedPGs, []);
+      const storedHostels = await AsyncStorage.getItem("hostels");
+      const selectedId = await AsyncStorage.getItem("hostel_id");
+      if (!storedHostels) return;
+      const parsed = safeParse(storedHostels, []);
       const sel = parsed.find((p) => p._id === selectedId) || parsed[0];
-      setSelectedPG(sel || parsed[0]);
+      setSelectedHostel(sel || parsed[0]);
     } catch (e) {
       try {
-        await AsyncStorage.removeItem("pgs");
+        await AsyncStorage.removeItem("hostels");
       } catch (err) {}
-      console.log("loadPG error:", e);
+      console.log("loadHostel error:", e);
     }
   };
 
@@ -91,8 +91,12 @@ export default function DashboardScreen({ navigation }) {
           text: "Send",
           onPress: async () => {
             try {
-              const pgId = await getPgId();
-              const res = await API.post("/payment/reminder-bulk", { pgId });
+              const hostelId = await getHostelId();
+              if (!isValidHostelId(hostelId)) {
+                showAlert("Error", "No hostel selected");
+                return;
+              }
+              const res = await API.post("/payment/reminder-bulk", { hostelId });
               showAlert("Success", res.data?.message || "Reminders sent");
             } catch (e) {
               showAlert(
@@ -109,20 +113,20 @@ export default function DashboardScreen({ navigation }) {
   const onRefresh = async () => {
     setRefreshing(true);
     await loadDashboardData();
-    await loadPG();
+    await loadHostel();
     setRefreshing(false);
   };
 
   const loadDashboardData = async () => {
     try {
-      const pgId = await getPgId();
-      if (!pgId) return;
+      const hostelId = await getHostelId();
+      if (!isValidHostelId(hostelId)) return;
 
       const month = String(new Date().getMonth() + 1);
       const year = String(new Date().getFullYear());
 
       const res = await API.get(
-        `/dashboard?pgId=${pgId}&month=${month}&year=${year}`,
+        `/dashboard?hostelId=${hostelId}&month=${month}&year=${year}`,
       );
       let data = {};
 
@@ -188,12 +192,12 @@ export default function DashboardScreen({ navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#1a1a4e"]}
+            colors={["#0c2461"]}
           />
         }
       >
         {/* ══════════ HERO CARD ══════════ */}
-        {selectedPG && (
+        {selectedHostel && (
           <LinearGradient
             colors={HERO_GRADIENT}
             style={styles.heroCard}
@@ -203,19 +207,19 @@ export default function DashboardScreen({ navigation }) {
             <View style={styles.decCircle1} />
             <View style={styles.decCircle2} />
 
-            {/* PG header row */}
+            {/* Hostel header row */}
             <View style={styles.heroTopRow}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.pgName, F.bold]}>{selectedPG.name}</Text>
-                {selectedPG.address ? (
-                  <View style={styles.pgAddrRow}>
+                <Text style={[styles.hostelName, F.bold]}>{selectedHostel.name}</Text>
+                {selectedHostel.address ? (
+                  <View style={styles.hostelAddrRow}>
                     <Ionicons
                       name="location-outline"
                       size={20}
                       color="rgba(255,255,255,0.5)"
                     />
-                    <Text style={[styles.pgAddr, F.regular]}>
-                      {selectedPG.address}
+                    <Text style={[styles.hostelAddr, F.regular]}>
+                      {selectedHostel.address}
                     </Text>
                   </View>
                 ) : null}
@@ -226,14 +230,14 @@ export default function DashboardScreen({ navigation }) {
                 </View>
               </View>
 
-              {selectedPG.qrCode && (
+              {selectedHostel.qrCode && (
                 <TouchableOpacity
                   onPress={() => setShowQR(true)}
                   style={styles.qrWrapper}
                 >
                   <View style={styles.qrBg}>
                     <Image
-                      source={{ uri: selectedPG.qrCode }}
+                      source={{ uri: selectedHostel.qrCode }}
                       style={styles.qrThumb}
                     />
                   </View>
@@ -255,7 +259,7 @@ export default function DashboardScreen({ navigation }) {
                 icon="receipt-outline"
                 label="Expenses"
                 value={fmt(totalExpenses)}
-                color="#FCA5A5"
+                color="#FDBA74"
               />
               <View style={styles.statDivider} />
               <HeroStat
@@ -278,7 +282,7 @@ export default function DashboardScreen({ navigation }) {
               <Ionicons name="close" size={26} color="#fff" />
             </TouchableOpacity>
             <Image
-              source={{ uri: selectedPG?.qrCode }}
+              source={{ uri: selectedHostel?.qrCode }}
               style={styles.fullQR}
               resizeMode="contain"
             />
@@ -287,7 +291,7 @@ export default function DashboardScreen({ navigation }) {
                 try {
                   const fileUri = FileSystem.cacheDirectory + "qr.png";
                   const dl = await FileSystem.downloadAsync(
-                    selectedPG.qrCode,
+                    selectedHostel.qrCode,
                     fileUri,
                   );
                   await Sharing.shareAsync(dl.uri);
@@ -314,15 +318,15 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={[styles.cardIcon, { backgroundColor: "#EFF6FF" }]}>
-              <Ionicons name="bed-outline" size={18} color="#1a1a4e" />
+              <Ionicons name="bed-outline" size={18} color="#0c2461" />
             </View>
             <Text style={[styles.cardTitle, F.semibold]}>{t("occupancy")}</Text>
-            <Pill text={`${occupancy}%`} bg="#EFF6FF" color="#1D4ED8" />
+            <Pill text={`${occupancy}%`} bg="#EFF6FF" color="#0c2461" />
           </View>
 
           <View style={styles.progBg}>
             <LinearGradient
-              colors={["#1a1a4e", "#6366F1"]}
+              colors={["#0c2461", "#0891b2"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={[styles.progFill, { width: `${occupancy}%` }]}
@@ -373,7 +377,7 @@ export default function DashboardScreen({ navigation }) {
 
           <View style={[styles.progBg, { marginTop: 14 }]}>
             <LinearGradient
-              colors={["#10B981", "#1a1a4e"]}
+              colors={["#10B981", "#0891b2"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={[styles.progFill, { width: `${collectedPct}%` }]}
@@ -387,7 +391,7 @@ export default function DashboardScreen({ navigation }) {
           <QACard
             icon="person-add-outline"
             label={t("addTenant")}
-            color="#1a1a4e"
+            color="#0c2461"
             bg="#EFF6FF"
             onPress={() => navigation.navigate("AddTenent")}
           />
@@ -408,7 +412,7 @@ export default function DashboardScreen({ navigation }) {
           <QACard
             icon="bar-chart-outline"
             label={t("reports")}
-            color="#8B5CF6"
+            color="#0c2461"
             bg="#F5F3FF"
             onPress={() => navigation.navigate("Reports")}
           />
@@ -422,7 +426,7 @@ export default function DashboardScreen({ navigation }) {
           <QACard
             icon="bed-outline"
             label="Room Management"
-            color="#1a1a4e"
+            color="#0c2461"
             bg="#EFF6FF"
             onPress={() => navigation.navigate("RoomManagement")}
           />
@@ -435,7 +439,7 @@ export default function DashboardScreen({ navigation }) {
             icon="people-outline"
             label={t("activeTenants")}
             value={activeTenants}
-            color="#1a1a4e"
+            color="#0c2461"
             bg="#EFF6FF"
           />
           <OvCard
@@ -522,7 +526,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 20,
     overflow: "hidden",
-    shadowColor: "#1e3a8a",
+    shadowColor: "#0c2461",
     shadowOpacity: 0.4,
     shadowOffset: { width: 0, height: 12 },
     shadowRadius: 24,
@@ -552,14 +556,14 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     gap: 8,
   },
-  pgName: { color: "#fff", fontSize: 18, letterSpacing: -0.4, marginBottom: 3 },
-  pgAddrRow: {
+  hostelName: { color: "#fff", fontSize: 22, letterSpacing: -0.4, marginBottom: 6 },
+  hostelAddrRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
     marginBottom: 10,
   },
-  pgAddr: { color: "rgba(255,255,255,0.5)", fontSize: 11 },
+  hostelAddr: { color: "rgba(255,255,255,0.65)", fontSize: 12, lineHeight: 16 },
   monthPill: {
     backgroundColor: "rgba(255,255,255,0.12)",
     borderWidth: 1,
@@ -569,7 +573,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     alignSelf: "flex-start",
   },
-  monthPillText: { color: "rgba(255,255,255,0.85)", fontSize: 10 },
+  monthPillText: { color: "rgba(255,255,255,0.9)", fontSize: 11 },
   qrWrapper: { alignItems: "center", marginLeft: 12 },
   qrBg: { backgroundColor: "#fff", padding: 5, borderRadius: 12 },
   qrThumb: { width: 52, height: 52, borderRadius: 8 },

@@ -19,7 +19,7 @@ import { PRIMARY_GRADIENT } from "../helper/color";
 import * as DocumentPicker from "expo-document-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../services/api";
-import { getPgId } from "../helper/pgHelper";
+import { getHostelId } from "../helper/hostelHelper";
 import { safeParse } from "../helper/safeParse";
 
 const F = {
@@ -60,8 +60,8 @@ export default function TenantsScreen({ navigation }) {
     const loadTenants = async () => {
         try {
             setLoading(true);
-            const pgId = await getPgId();
-            if (!pgId) {
+            const hostelId = await getHostelId();
+            if (!hostelId) {
                 setLoading(false);
                 return;
             }
@@ -69,7 +69,7 @@ export default function TenantsScreen({ navigation }) {
             const month = String(new Date().getMonth() + 1);
             const year = String(new Date().getFullYear());
 
-            const res = await API.get(`/tenants?pgId=${pgId}&month=${month}&year=${year}&limit=1000`);
+            const res = await API.get(`/tenants?hostelId=${hostelId}&month=${month}&year=${year}&limit=1000`);
 
             let tenantsData = [];
             if (res && res.data && Array.isArray(res.data.data)) {
@@ -267,7 +267,7 @@ export default function TenantsScreen({ navigation }) {
                 navigation={navigation}
             >
                 <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-                    <ActivityIndicator size="large" color="#1a1a4e" />
+                    <ActivityIndicator size="large" color="#0c2461" />
                 </View>
             </AppLayout>
         );
@@ -281,7 +281,7 @@ export default function TenantsScreen({ navigation }) {
             navigation={navigation}
         >
             <GestureHandlerRootView style={{ flex: 1 }}>
-            <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#1a1a4e"]} />}>
+            <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#0c2461"]} />}>
 
                 {/* Search + Filter */}
                 <View style={styles.searchFilterRow}>
@@ -306,7 +306,7 @@ export default function TenantsScreen({ navigation }) {
                             <Ionicons
                                 name={showFilterDropdown ? "chevron-up" : "chevron-down"}
                                 size={16}
-                                color="#1a1a4e"
+                                color="#0c2461"
                             />
                         </TouchableOpacity>
 
@@ -374,7 +374,7 @@ export default function TenantsScreen({ navigation }) {
                         <Ionicons
                             name={showStayTypeDropdown ? "chevron-up" : "chevron-down"}
                             size={16}
-                            color="#1a1a4e"
+                            color="#0c2461"
                         />
                     </TouchableOpacity>
 
@@ -493,11 +493,11 @@ export default function TenantsScreen({ navigation }) {
                                                 <Ionicons
                                                     name={isDaily ? "today" : "calendar"}
                                                     size={10}
-                                                    color={isDaily ? "#6366F1" : "#F59E0B"}
+                                                    color={isDaily ? "#0c2461" : "#F59E0B"}
                                                 />
                                                 <Text style={[
                                                     styles.stayTypeBadgeText,
-                                                    isDaily && { color: "#6366F1" },
+                                                    isDaily && { color: "#0c2461" },
                                                     isMonthly && { color: "#F59E0B" },
                                                 ]}>
                                                     {stayType.charAt(0).toUpperCase() + stayType.slice(1)}
@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
         fontWeight: "500",
     },
     filterDropdownItemTextActive: {
-        color: "#1a1a4e",
+        color: "#0c2461",
         fontWeight: "700",
     },
 
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
         fontWeight: "500",
     },
     stayTypeDropdownItemTextActive: {
-        color: "#1a1a4e",
+        color: "#0c2461",
         fontWeight: "700",
     },
 
@@ -804,7 +804,7 @@ const styles = StyleSheet.create({
         width: 48,
         height: 48,
         borderRadius: 24,
-        backgroundColor: "#1a1a4e",
+        backgroundColor: "#0c2461",
         justifyContent: "center",
         alignItems: "center",
         marginTop: 2,
@@ -817,7 +817,7 @@ const styles = StyleSheet.create({
     },
 
     avatarDaily: {
-        backgroundColor: "#6366F1",
+        backgroundColor: "#0c2461",
     },
 
     avatarMonthly: {
@@ -915,7 +915,7 @@ const styles = StyleSheet.create({
     },
 
     viewDetails: {
-        color: "#1a1a4e",
+        color: "#0c2461",
         fontWeight: "600",
         fontSize: 12,
     },

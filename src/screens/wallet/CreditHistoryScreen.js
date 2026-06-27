@@ -15,7 +15,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import AppLayout from "../../layout/AppLayout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId, isValidHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
 
 const ADMIN_WHATSAPP_NUMBER = "9741821179";
@@ -54,7 +54,7 @@ const formatTime = (dateStr = "") => {
 };
 
 export default function CreditHistoryScreen({ navigation }) {
-  const [pgName, setPgName] = useState("");
+  const [hostelName, setHostelName] = useState("");
   const [balance, setBalance] = useState(0);
   const [totalCredited, setTotalCredited] = useState(0);
   const [totalUsed, setTotalUsed] = useState(0);
@@ -67,23 +67,23 @@ export default function CreditHistoryScreen({ navigation }) {
 
   const loadData = async () => {
     try {
-      const pgId = await getPgId();
-      if (!pgId) {
+      const hostelId = await getHostelId();
+      if (!isValidHostelId(hostelId)) {
         setTransactions([]);
         return;
       }
 
-      const storedPGs = await AsyncStorage.getItem("pgs");
-      if (storedPGs) {
-        const pgs = safeParse(storedPGs, []);
-        const current = pgs.find((p) => p._id === pgId) || pgs[0];
-        setPgName(current?.name || "");
+      const storedHostels = await AsyncStorage.getItem("hostels");
+      if (storedHostels) {
+        const hostels = safeParse(storedHostels, []);
+        const current = hostels.find((p) => p._id === hostelId) || hostels[0];
+        setHostelName(current?.name || "");
       }
 
       const [walletRes, txRes, reminderRes] = await Promise.all([
-        API.get(`/wallet/${pgId}`, { timeout: 30000 }),
-        API.get(`/wallet/transactions/${pgId}?limit=100`, { timeout: 30000 }),
-        API.get(`/wallet/auto-reminder/${pgId}`, { timeout: 30000 }),
+        API.get(`/wallet/${hostelId}`, { timeout: 30000 }),
+        API.get(`/wallet/transactions/${hostelId}?limit=100`, { timeout: 30000 }),
+        API.get(`/wallet/auto-reminder/${hostelId}`, { timeout: 30000 }),
       ]);
 
       const wallet = walletRes?.data?.data;
@@ -121,13 +121,13 @@ export default function CreditHistoryScreen({ navigation }) {
   };
 
   const toggleAutoReminder = async () => {
-    const pgId = await getPgId();
-    if (!pgId) return;
+    const hostelId = await getHostelId();
+    if (!isValidHostelId(hostelId)) return;
 
     const newValue = !autoReminder;
     setUpdatingReminder(true);
     try {
-      await API.patch(`/wallet/auto-reminder/${pgId}`, {
+      await API.patch(`/wallet/auto-reminder/${hostelId}`, {
         autoRentReminder: newValue,
       });
       setAutoReminder(newValue);
@@ -140,7 +140,7 @@ export default function CreditHistoryScreen({ navigation }) {
 
   const openWhatsApp = async () => {
     const message = encodeURIComponent(
-      `Hi, I want to recharge WhatsApp credits for my PG ${pgName || ""}.`
+      `Hi, I want to recharge WhatsApp credits for my Hostel ${hostelName || ""}.`
     );
     const urls = [
       `whatsapp://send?phone=${ADMIN_WHATSAPP_FULL}&text=${message}`,
@@ -252,7 +252,7 @@ export default function CreditHistoryScreen({ navigation }) {
         <View style={styles.reminderCard}>
           <View style={styles.reminderContent}>
             <View style={styles.reminderIconBox}>
-              <Ionicons name="alarm-outline" size={22} color="#1a1a4e" />
+              <Ionicons name="alarm-outline" size={22} color="#0c2461" />
             </View>
             <View style={styles.reminderTextBox}>
               <Text style={[styles.reminderTitle, F.semibold]}>
@@ -280,7 +280,7 @@ export default function CreditHistoryScreen({ navigation }) {
               ]}
             >
               {updatingReminder ? (
-                <ActivityIndicator size="small" color="#1a1a4e" />
+                <ActivityIndicator size="small" color="#0c2461" />
               ) : null}
             </View>
           </TouchableOpacity>
@@ -297,7 +297,7 @@ export default function CreditHistoryScreen({ navigation }) {
 
           {loading && !refreshing ? (
             <View style={styles.loaderBox}>
-              <ActivityIndicator size="large" color="#1a1a4e" />
+              <ActivityIndicator size="large" color="#0c2461" />
             </View>
           ) : transactions.length === 0 ? (
             <View style={styles.emptyBox}>
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   balanceCard: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     borderRadius: 20,
     padding: 20,
     marginBottom: 16,

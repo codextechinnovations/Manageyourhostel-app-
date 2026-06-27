@@ -56,8 +56,8 @@ const formatDate = (dateStr = "") => {
 export default function ProfileScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState("Profile");
   const [owner, setOwner] = useState(null);
-  const [pg, setPg] = useState([]);
-  const [selectedPG, setSelectedPG] = useState(null);
+  const [hostel, setHostel] = useState([]);
+  const [selectedHostel, setSelectedHostel] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -69,9 +69,9 @@ export default function ProfileScreen({ navigation }) {
   const [editAddress, setEditAddress] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const [pgEditModalVisible, setPgEditModalVisible] = useState(false);
-  const [editPgName, setEditPgName] = useState("");
-  const [editPgAddress, setEditPgAddress] = useState("");
+  const [hostelEditModalVisible, setHostelEditModalVisible] = useState(false);
+  const [editHostelName, setEditHostelName] = useState("");
+  const [editHostelAddress, setEditHostelAddress] = useState("");
   const [editRentalType, setEditRentalType] = useState("long_term");
   const [editLongSingle, setEditLongSingle] = useState("");
   const [editLongDouble, setEditLongDouble] = useState("");
@@ -79,7 +79,7 @@ export default function ProfileScreen({ navigation }) {
   const [editShortSingle, setEditShortSingle] = useState("");
   const [editShortDouble, setEditShortDouble] = useState("");
   const [editShortTriple, setEditShortTriple] = useState("");
-  const [savingPg, setSavingPg] = useState(false);
+  const [savingHostel, setSavingHostel] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricEnabled, setBiometricOn] = useState(false);
@@ -107,8 +107,8 @@ export default function ProfileScreen({ navigation }) {
     try {
       setLoading(true);
       const ownerData = await AsyncStorage.getItem("owner");
-      const pgsData = await AsyncStorage.getItem("pgs");
-      const currentPgId = await AsyncStorage.getItem("pg_id");
+      const hostelsData = await AsyncStorage.getItem("hostels");
+      const currentHostelId = await AsyncStorage.getItem("hostel_id");
 
       if (ownerData) {
         const parsed = JSON.parse(ownerData);
@@ -120,11 +120,11 @@ export default function ProfileScreen({ navigation }) {
         setEditAddress(parsed.address || "");
       }
 
-      if (pgsData) {
-        const parsed = JSON.parse(pgsData);
-        setPg(parsed);
-        const current = parsed.find((p) => p._id === currentPgId) || parsed[0];
-        setSelectedPG(current);
+      if (hostelsData) {
+        const parsed = JSON.parse(hostelsData);
+        setHostel(parsed);
+        const current = parsed.find((p) => p._id === currentHostelId) || parsed[0];
+        setSelectedHostel(current);
       }
 
       const supported = await isBiometricAvailable();
@@ -132,7 +132,7 @@ export default function ProfileScreen({ navigation }) {
       const enabled = await isBiometricEnabled();
       setBiometricOn(enabled);
 
-      const subRes = await API.get("/pg-owner/subscription", {
+      const subRes = await API.get("/hostel-owner/subscription", {
         timeout: 30000,
       });
       if (subRes?.data?.success) {
@@ -154,25 +154,25 @@ export default function ProfileScreen({ navigation }) {
     setEditModalVisible(true);
   };
 
-  const openPgEditModal = () => {
-    if (!selectedPG) return;
-    setEditPgName(selectedPG.name || "");
-    setEditPgAddress(selectedPG.address || "");
-    setEditRentalType(selectedPG.rentalType || "long_term");
-    setEditLongSingle(String(selectedPG.longTermRent?.single || ""));
-    setEditLongDouble(String(selectedPG.longTermRent?.double || ""));
-    setEditLongTriple(String(selectedPG.longTermRent?.triple || ""));
-    setEditShortSingle(String(selectedPG.shortTermRent?.single || ""));
-    setEditShortDouble(String(selectedPG.shortTermRent?.double || ""));
-    setEditShortTriple(String(selectedPG.shortTermRent?.triple || ""));
-    setPgEditModalVisible(true);
+  const openHostelEditModal = () => {
+    if (!selectedHostel) return;
+    setEditHostelName(selectedHostel.name || "");
+    setEditHostelAddress(selectedHostel.address || "");
+    setEditRentalType(selectedHostel.rentalType || "long_term");
+    setEditLongSingle(String(selectedHostel.longTermRent?.single || ""));
+    setEditLongDouble(String(selectedHostel.longTermRent?.double || ""));
+    setEditLongTriple(String(selectedHostel.longTermRent?.triple || ""));
+    setEditShortSingle(String(selectedHostel.shortTermRent?.single || ""));
+    setEditShortDouble(String(selectedHostel.shortTermRent?.double || ""));
+    setEditShortTriple(String(selectedHostel.shortTermRent?.triple || ""));
+    setHostelEditModalVisible(true);
   };
 
-  const savePgDetails = async () => {
-    if (!selectedPG) return;
+  const saveHostelDetails = async () => {
+    if (!selectedHostel) return;
 
     try {
-      setSavingPg(true);
+      setSavingHostel(true);
       const longTermRent = {
         single: parseFloat(editLongSingle) || 0,
         double: parseFloat(editLongDouble) || 0,
@@ -184,30 +184,30 @@ export default function ProfileScreen({ navigation }) {
         triple: parseFloat(editShortTriple) || 0,
       };
 
-      const res = await API.put(`/pg/${selectedPG._id}`, {
-        name: editPgName.trim(),
-        address: editPgAddress.trim(),
+      const res = await API.put(`/hostel/${selectedHostel._id}`, {
+        name: editHostelName.trim(),
+        address: editHostelAddress.trim(),
         rentalType: editRentalType,
         longTermRent,
         shortTermRent,
       });
 
       if (res.data?.success) {
-        const updatedPG = { ...selectedPG, ...res.data.data };
-        const updatedPGs = pg.map((p) =>
-          p._id === selectedPG._id ? { ...p, ...updatedPG } : p,
+        const updatedHostel = { ...selectedHostel, ...res.data.data };
+        const updatedHostels = hostel.map((p) =>
+          p._id === selectedHostel._id ? { ...p, ...updatedHostel } : p,
         );
-        setPg(updatedPGs);
-        setSelectedPG(updatedPG);
-        await AsyncStorage.setItem("pgs", JSON.stringify(updatedPGs));
-        setPgEditModalVisible(false);
-        Alert.alert("Success", "PG details updated successfully");
+        setHostel(updatedHostels);
+        setSelectedHostel(updatedHostel);
+        await AsyncStorage.setItem("hostels", JSON.stringify(updatedHostels));
+        setHostelEditModalVisible(false);
+        Alert.alert("Success", "Hostel details updated successfully");
       }
     } catch (err) {
-      console.log("Save PG error:", err);
-      Alert.alert("Error", "Failed to update PG details");
+      console.log("Save Hostel error:", err);
+      Alert.alert("Error", "Failed to update Hostel details");
     } finally {
-      setSavingPg(false);
+      setSavingHostel(false);
     }
   };
 
@@ -225,7 +225,7 @@ export default function ProfileScreen({ navigation }) {
   };
 
   const pickLogoImage = async (fromCamera = false) => {
-    if (!selectedPG) return;
+    if (!selectedHostel) return;
     const granted = await requestImagePermissions();
     if (!granted) return;
 
@@ -253,28 +253,28 @@ export default function ProfileScreen({ navigation }) {
       const mimeType = result.assets[0].mimeType || "image/jpeg";
       const dataUri = `data:${mimeType};base64,${base64}`;
 
-      const res = await API.put(`/pg/${selectedPG._id}`, { logo: dataUri });
+      const res = await API.put(`/hostel/${selectedHostel._id}`, { logo: dataUri });
 
       if (res.data?.success) {
-        const updatedPG = { ...selectedPG, ...res.data.data };
-        const updatedPGs = pg.map((p) =>
-          p._id === selectedPG._id ? { ...p, ...updatedPG } : p,
+        const updatedHostel = { ...selectedHostel, ...res.data.data };
+        const updatedHostels = hostel.map((p) =>
+          p._id === selectedHostel._id ? { ...p, ...updatedHostel } : p,
         );
-        setPg(updatedPGs);
-        setSelectedPG(updatedPG);
-        await AsyncStorage.setItem("pgs", JSON.stringify(updatedPGs));
-        Alert.alert("Success", "PG logo updated successfully");
+        setHostel(updatedHostels);
+        setSelectedHostel(updatedHostel);
+        await AsyncStorage.setItem("hostels", JSON.stringify(updatedHostels));
+        Alert.alert("Success", "Hostel logo updated successfully");
       }
     } catch (err) {
       console.log("Upload logo error:", err);
-      Alert.alert("Error", "Failed to upload PG logo");
+      Alert.alert("Error", "Failed to upload Hostel logo");
     } finally {
       setUploadingLogo(false);
     }
   };
 
   const showLogoOptions = () => {
-    Alert.alert("Update PG Logo", "Choose an option", [
+    Alert.alert("Update Hostel Logo", "Choose an option", [
       { text: "Camera", onPress: () => pickLogoImage(true) },
       { text: "Gallery", onPress: () => pickLogoImage(false) },
       { text: "Cancel", style: "cancel" },
@@ -289,7 +289,7 @@ export default function ProfileScreen({ navigation }) {
 
     try {
       setSaving(true);
-      const res = await API.put(`/pg-owner/${owner.id}`, {
+      const res = await API.put(`/hostel-owner/${owner.id}`, {
         name: editName.trim(),
         email: editEmail.trim() || undefined,
         phone: editPhone.trim() || undefined,
@@ -373,7 +373,7 @@ export default function ProfileScreen({ navigation }) {
         hideBottom
       >
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -397,7 +397,7 @@ export default function ProfileScreen({ navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#1a1a4e"]}
+            colors={["#0c2461"]}
           />
         }
       >
@@ -418,7 +418,7 @@ export default function ProfileScreen({ navigation }) {
               </Text>
             </View>
             <TouchableOpacity style={styles.editBtn} onPress={openEditModal}>
-              <Ionicons name="create-outline" size={18} color="#1a1a4e" />
+              <Ionicons name="create-outline" size={18} color="#0c2461" />
             </TouchableOpacity>
           </View>
 
@@ -467,14 +467,14 @@ export default function ProfileScreen({ navigation }) {
         <View style={styles.statsRow}>
           <StatCard
             icon="business-outline"
-            value={pg.length}
-            label="Total PGs"
-            color="#1a1a4e"
+            value={hostel.length}
+            label="Total Hostels"
+            color="#0c2461"
             bg="#EFF6FF"
           />
           <StatCard
             icon="checkmark-circle-outline"
-            value={pg.filter((p) => p.isVerified).length}
+            value={hostel.filter((p) => p.isVerified).length}
             label="Verified"
             color="#10B981"
             bg="#F0FDF4"
@@ -488,7 +488,7 @@ export default function ProfileScreen({ navigation }) {
               <View
                 style={[styles.sectionIconBox, { backgroundColor: "#F5F3FF" }]}
               >
-                <Ionicons name="calendar-outline" size={18} color="#8B5CF6" />
+                <Ionicons name="calendar-outline" size={18} color="#0c2461" />
               </View>
               <Text style={[styles.sectionTitle, F.bold]}>Subscription</Text>
               <View
@@ -561,7 +561,7 @@ export default function ProfileScreen({ navigation }) {
           </View>
         )}
 
-        {/* ══════════ PG SELECTOR ══════════ */}
+        {/* ══════════ Hostel SELECTOR ══════════ */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
             <View
@@ -573,21 +573,21 @@ export default function ProfileScreen({ navigation }) {
                 color="#10B981"
               />
             </View>
-            <Text style={[styles.sectionTitle, F.bold]}>Switch PG</Text>
+            <Text style={[styles.sectionTitle, F.bold]}>Switch Hostel</Text>
           </View>
 
           <View style={styles.pickerWrapper}>
             <Picker
-              selectedValue={selectedPG?._id || ""}
+              selectedValue={selectedHostel?._id || ""}
               onValueChange={(value) => {
-                const found = pg.find((p) => p._id === value);
-                setSelectedPG(found);
-                if (found) AsyncStorage.setItem("pg_id", found._id);
+                const found = hostel.find((p) => p._id === value);
+                setSelectedHostel(found);
+                if (found) AsyncStorage.setItem("hostel_id", found._id);
               }}
               style={styles.picker}
             >
-              <Picker.Item label="Select PG" value="" />
-              {pg.map((item) => (
+              <Picker.Item label="Select Hostel" value="" />
+              {hostel.map((item) => (
                 <Picker.Item
                   key={item._id}
                   label={item.name}
@@ -598,25 +598,25 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
 
-        {/* ══════════ PG DETAILS ══════════ */}
-        {selectedPG && (
+        {/* ══════════ Hostel DETAILS ══════════ */}
+        {selectedHostel && (
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <View
                 style={[styles.sectionIconBox, { backgroundColor: "#EFF6FF" }]}
               >
-                <Ionicons name="home-outline" size={18} color="#1a1a4e" />
+                <Ionicons name="home-outline" size={18} color="#0c2461" />
               </View>
-              <Text style={[styles.sectionTitle, F.bold]}>PG Details</Text>
+              <Text style={[styles.sectionTitle, F.bold]}>Hostel Details</Text>
               <TouchableOpacity
                 style={styles.sectionEditBtn}
-                onPress={openPgEditModal}
+                onPress={openHostelEditModal}
               >
-                <Ionicons name="create-outline" size={16} color="#1a1a4e" />
+                <Ionicons name="create-outline" size={16} color="#0c2461" />
               </TouchableOpacity>
             </View>
 
-            {/* PG LOGO */}
+            {/* Hostel LOGO */}
             <TouchableOpacity
               style={styles.logoContainer}
               onPress={showLogoOptions}
@@ -624,10 +624,10 @@ export default function ProfileScreen({ navigation }) {
               activeOpacity={0.85}
             >
               {uploadingLogo ? (
-                <ActivityIndicator size="small" color="#1a1a4e" />
-              ) : selectedPG.logo ? (
+                <ActivityIndicator size="small" color="#0c2461" />
+              ) : selectedHostel.logo ? (
                 <Image
-                  source={{ uri: selectedPG.logo }}
+                  source={{ uri: selectedHostel.logo }}
                   style={styles.logoImage}
                 />
               ) : (
@@ -640,93 +640,93 @@ export default function ProfileScreen({ navigation }) {
               </View>
             </TouchableOpacity>
             <Text style={[styles.logoHint, F.medium]}>
-              Tap to change PG logo
+              Tap to change Hostel logo
             </Text>
 
             {/* INFO ROWS */}
             <View style={styles.infoGrid}>
               <InfoRow
                 icon="home-outline"
-                label="PG Name"
-                value={selectedPG.name}
+                label="Hostel Name"
+                value={selectedHostel.name}
               />
               <InfoRow
                 icon="location-outline"
                 label="Address"
-                value={selectedPG.address || "Not provided"}
+                value={selectedHostel.address || "Not provided"}
               />
               <InfoRow
                 icon="bed-outline"
                 label="Total Rooms"
-                value={String(selectedPG.totalRooms || "N/A")}
+                value={String(selectedHostel.totalRooms || "N/A")}
               />
               <InfoRow
                 icon="time-outline"
                 label="Rental Type"
-                value={getRentalLabel(selectedPG.rentalType)}
+                value={getRentalLabel(selectedHostel.rentalType)}
               />
             </View>
 
             {/* RENT PRICING */}
-            {selectedPG.longTermRent && (
+            {selectedHostel.longTermRent && (
               <View style={styles.pricingSection}>
                 <Text style={[styles.pricingTitle, F.semibold]}>
-                  <Ionicons name="calendar-outline" size={14} color="#1a1a4e" />{" "}
+                  <Ionicons name="calendar-outline" size={14} color="#0c2461" />{" "}
                   Monthly Rent
                 </Text>
                 <View style={styles.pricingRow}>
                   <PricingPill
                     label="Single"
-                    value={selectedPG.longTermRent.single || 0}
+                    value={selectedHostel.longTermRent.single || 0}
                   />
                   <PricingPill
                     label="Double"
-                    value={selectedPG.longTermRent.double || 0}
+                    value={selectedHostel.longTermRent.double || 0}
                   />
                   <PricingPill
                     label="Triple"
-                    value={selectedPG.longTermRent.triple || 0}
+                    value={selectedHostel.longTermRent.triple || 0}
                   />
                 </View>
               </View>
             )}
 
-            {selectedPG.shortTermRent &&
-              (selectedPG.shortTermRent.single > 0 ||
-                selectedPG.shortTermRent.double > 0 ||
-                selectedPG.shortTermRent.triple > 0) && (
+            {selectedHostel.shortTermRent &&
+              (selectedHostel.shortTermRent.single > 0 ||
+                selectedHostel.shortTermRent.double > 0 ||
+                selectedHostel.shortTermRent.triple > 0) && (
                 <View style={styles.pricingSection}>
                   <Text style={[styles.pricingTitle, F.semibold]}>
-                    <Ionicons name="sunny-outline" size={14} color="#1a1a4e" />{" "}
+                    <Ionicons name="sunny-outline" size={14} color="#0c2461" />{" "}
                     Daily Rent
                   </Text>
                   <View style={styles.pricingRow}>
                     <PricingPill
                       label="Single"
-                      value={selectedPG.shortTermRent.single || 0}
+                      value={selectedHostel.shortTermRent.single || 0}
                     />
                     <PricingPill
                       label="Double"
-                      value={selectedPG.shortTermRent.double || 0}
+                      value={selectedHostel.shortTermRent.double || 0}
                     />
                     <PricingPill
                       label="Triple"
-                      value={selectedPG.shortTermRent.triple || 0}
+                      value={selectedHostel.shortTermRent.triple || 0}
                     />
                   </View>
                 </View>
               )}
 
             {/* QR CODE */}
-            {selectedPG.qrCode && (
+            {selectedHostel.qrCode && (
               <View style={styles.qrSection}>
                 <Text style={[styles.pricingTitle, F.semibold]}>
-                  <Ionicons name="qr-code-outline" size={14} color="#1a1a4e" />{" "}
+                  <Ionicons name="qr-code-outline" size={14} color="#0c2461" />{" "}
                   Check-in QR
                 </Text>
                 <View style={styles.qrContainer}>
                   <Image
-                    source={{ uri: selectedPG.qrCode }}
+                    source={{ uri: selectedHostel.qrCode }}
                     style={styles.qr}
                   />
                 </View>
@@ -750,7 +750,7 @@ export default function ProfileScreen({ navigation }) {
                   biometricEnabled ? "finger-print" : "finger-print-outline"
                 }
                 size={22}
-                color={biometricSupported ? "#1a1a4e" : "#9CA3AF"}
+                color={biometricSupported ? "#0c2461" : "#9CA3AF"}
               />
               <View style={{ marginLeft: 12 }}>
                 <Text style={[styles.biometricTitle, F.semibold]}>
@@ -847,35 +847,42 @@ export default function ProfileScreen({ navigation }) {
               />
 
               <TouchableOpacity
-                style={styles.saveBtn}
+                activeOpacity={0.85}
                 onPress={saveProfile}
                 disabled={saving}
               >
-                {saving ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={[styles.saveBtnText, F.semibold]}>
-                    Save Changes
-                  </Text>
-                )}
+                <LinearGradient
+                  colors={PRIMARY_GRADIENT}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.saveBtn}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={[styles.saveBtnText, F.semibold]}>
+                      Save Changes
+                    </Text>
+                  )}
+                </LinearGradient>
               </TouchableOpacity>
             </ScrollView>
           </View>
         </View>
       </Modal>
 
-      {/* ══════════ EDIT PG MODAL ══════════ */}
-      <Modal visible={pgEditModalVisible} animationType="slide" transparent>
+      {/* ══════════ EDIT Hostel MODAL ══════════ */}
+      <Modal visible={hostelEditModalVisible} animationType="slide" transparent>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.modalContainer}
         >
           <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, F.bold]}>Edit PG Details</Text>
+              <Text style={[styles.modalTitle, F.bold]}>Edit Hostel Details</Text>
               <TouchableOpacity
                 style={styles.modalCloseBtn}
-                onPress={() => setPgEditModalVisible(false)}
+                onPress={() => setHostelEditModalVisible(false)}
               >
                 <Ionicons name="close" size={20} color="#6B7280" />
               </TouchableOpacity>
@@ -883,15 +890,15 @@ export default function ProfileScreen({ navigation }) {
 
             <ScrollView showsVerticalScrollIndicator={false}>
               <InputField
-                label="PG Name"
-                value={editPgName}
-                onChangeText={setEditPgName}
-                placeholder="Enter PG name"
+                label="Hostel Name"
+                value={editHostelName}
+                onChangeText={setEditHostelName}
+                placeholder="Enter Hostel name"
               />
               <InputField
                 label="Address"
-                value={editPgAddress}
-                onChangeText={setEditPgAddress}
+                value={editHostelAddress}
+                onChangeText={setEditHostelAddress}
                 placeholder="Enter address"
                 multiline
                 numberOfLines={2}
@@ -954,17 +961,24 @@ export default function ProfileScreen({ navigation }) {
               </View>
 
               <TouchableOpacity
-                style={styles.saveBtn}
-                onPress={savePgDetails}
-                disabled={savingPg}
+                activeOpacity={0.85}
+                onPress={saveHostelDetails}
+                disabled={savingHostel}
               >
-                {savingPg ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={[styles.saveBtnText, F.semibold]}>
-                    Save PG Details
-                  </Text>
-                )}
+                <LinearGradient
+                  colors={PRIMARY_GRADIENT}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.saveBtn}
+                >
+                  {savingHostel ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={[styles.saveBtnText, F.semibold]}>
+                      Save Hostel Details
+                    </Text>
+                  )}
+                </LinearGradient>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -992,7 +1006,7 @@ function InfoRow({ icon, label, value }) {
   return (
     <View style={styles.infoRowContainer}>
       <View style={styles.infoRowIconBox}>
-        <Ionicons name={icon} size={16} color="#1a1a4e" />
+        <Ionicons name={icon} size={16} color="#0c2461" />
       </View>
       <View style={styles.infoRowContent}>
         <Text style={[styles.infoRowLabel, F.medium]}>{label}</Text>
@@ -1254,7 +1268,7 @@ const styles = StyleSheet.create({
     textTransform: "capitalize",
   },
 
-  /* PG Logo */
+  /* Hostel Logo */
   logoContainer: {
     alignSelf: "center",
     alignItems: "center",
@@ -1287,7 +1301,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
@@ -1362,7 +1376,7 @@ const styles = StyleSheet.create({
   },
   pricingPillValue: {
     fontSize: 14,
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
 
   /* QR */
@@ -1454,7 +1468,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   toggleTrackActive: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
   },
   toggleTrackDisabled: {
     backgroundColor: "#F3F4F6",
@@ -1472,5 +1486,18 @@ const styles = StyleSheet.create({
   },
   toggleThumbActive: {
     transform: [{ translateX: 20 }],
+  },
+  saveBtn: {
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 12,
+    marginBottom: 20,
+  },
+  saveBtnText: {
+    color: "#fff",
+    fontSize: 15,
   },
 });

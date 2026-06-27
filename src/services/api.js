@@ -74,7 +74,7 @@ API.interceptors.response.use(
         const refreshToken = await getRefreshToken();
 
         const res = await axios.post(
-          `${EXPO_PUBLIC_API_URL}/pg-owner/refresh`,
+          `${EXPO_PUBLIC_API_URL}/hostel-owner/refresh`,
           { refreshToken }
         );
 

@@ -1,7 +1,7 @@
 import API from "./api";
 
-export const getBankAccount = async (pgId) => {
-  return API.get(`/bank-account?pgId=${pgId}`);
+export const getBankAccount = async (hostelId) => {
+  return API.get(`/bank-account?hostelId=${hostelId}`);
 };
 
 export const addBankAccount = async (data) => {

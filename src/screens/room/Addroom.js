@@ -11,7 +11,8 @@ import { Ionicons, FontAwesome5 } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import AppLayout from "../../layout/AppLayout";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId } from "../../helper/hostelHelper";
+import { PRIMARY_GRADIENT } from "../../helper/color";
 
 export default function AddRoomScreen({ navigation }) {
   const [activeTab, setActiveTab] = useState("Rooms");
@@ -99,10 +100,10 @@ export default function AddRoomScreen({ navigation }) {
 
     try {
       setLoading(true);
-      const pgId = await getPgId();
+      const hostelId = await getHostelId();
 
       await API.post("/rooms/add", {
-        pgId,
+        hostelId,
         roomNumber: roomNumber.trim(),
         floor: floor.trim() || undefined,
         type,
@@ -159,7 +160,7 @@ export default function AddRoomScreen({ navigation }) {
             alignItems: "center",
           }}
         >
-          <ActivityIndicator size="large" color="#0f2744" />
+          <ActivityIndicator size="large" color="#0c2461" />
           <Text style={{ marginTop: 10, color: "#64748b", fontSize: 14 }}>
             Adding Room...
           </Text>
@@ -184,7 +185,7 @@ export default function AddRoomScreen({ navigation }) {
         {/* ── ROOM INFORMATION ── */}
         <View style={styles.sectionHeader}>
           <View style={styles.sectionIcon}>
-            <Ionicons name="home-outline" size={16} color="#0f2744" />
+            <Ionicons name="home-outline" size={16} color="#0c2461" />
           </View>
           <Text style={styles.sectionTitle}>Room Information</Text>
         </View>
@@ -261,7 +262,7 @@ export default function AddRoomScreen({ navigation }) {
                     <Text style={styles.dropdownItemText}>{item}</Text>
                   </View>
                   {floor === item && (
-                    <Ionicons name="checkmark" size={18} color="#0f2744" />
+                    <Ionicons name="checkmark" size={18} color="#0c2461" />
                   )}
                 </TouchableOpacity>
               ))}
@@ -280,7 +281,7 @@ export default function AddRoomScreen({ navigation }) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               {type ? (
                 <View style={styles.selectedTypeChip}>
-                  <Ionicons name="bed-outline" size={13} color="#0f2744" />
+                  <Ionicons name="bed-outline" size={13} color="#0c2461" />
                   <Text style={styles.selectedTypeText}>{type}</Text>
                 </View>
               ) : (
@@ -344,7 +345,7 @@ export default function AddRoomScreen({ navigation }) {
         {/* ── PRICING ── */}
         <View style={styles.sectionHeader}>
           <View style={styles.sectionIcon}>
-            <FontAwesome5 name="rupee-sign" size={14} color="#0f2744" />
+            <FontAwesome5 name="rupee-sign" size={14} color="#0c2461" />
           </View>
           <Text style={styles.sectionTitle}>Pricing</Text>
         </View>
@@ -448,7 +449,7 @@ export default function AddRoomScreen({ navigation }) {
           <View style={styles.rentInputBlock}>
             <View style={styles.rentInputHeader}>
               <View style={styles.rentInputHeaderLeft}>
-                <Ionicons name="calendar" size={14} color="#234681" />
+                <Ionicons name="calendar" size={14} color="#0c2461" />
                 <Text style={styles.rentInputTitle}>Monthly Rent per Bed</Text>
               </View>
               {rentType === "monthly" ? (
@@ -544,7 +545,7 @@ export default function AddRoomScreen({ navigation }) {
           <View style={styles.projectionBody}>
             {/* Monthly */}
             <View style={styles.projSectionLabel}>
-              <Ionicons name="calendar" size={12} color="#234681" />
+              <Ionicons name="calendar" size={12} color="#0c2461" />
               <Text style={styles.projSectionLabelText}>Monthly</Text>
               {rentType === "monthly" && (
                 <View style={styles.projPrimaryDot}>
@@ -634,7 +635,7 @@ export default function AddRoomScreen({ navigation }) {
         {/* ── SUBMIT BUTTON ── */}
         <TouchableOpacity onPress={handleAddRoom} activeOpacity={0.85}>
           <LinearGradient
-            colors={["#f97316", "#ea580c"]}
+            colors={PRIMARY_GRADIENT}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.addBtn}
@@ -687,7 +688,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "#f1f5f9",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -790,7 +791,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#e2e8f0",
     overflow: "hidden",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -840,7 +841,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "#f1f5f9",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -880,9 +881,9 @@ const styles = StyleSheet.create({
   },
 
   rentTypeActive: {
-    borderColor: "#0f2744",
+    borderColor: "#0c2461",
     backgroundColor: "#f0f4ff",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -900,7 +901,7 @@ const styles = StyleSheet.create({
   },
 
   rentTypeIconBoxActive: {
-    backgroundColor: "#0f2744",
+    backgroundColor: "#0c2461",
   },
 
   rentTypeLabel: {
@@ -930,7 +931,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: "#0f2744",
+    backgroundColor: "#0c2461",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -963,7 +964,7 @@ const styles = StyleSheet.create({
   },
 
   primaryChip: {
-    backgroundColor: "#0f2744",
+    backgroundColor: "#0c2461",
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1033,7 +1034,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#f1f5f9",
     overflow: "hidden",
-    shadowColor: "#0f2744",
+    shadowColor: "#0c2461",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -1054,7 +1055,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: "#0f2744",
+    backgroundColor: "#0c2461",
     alignItems: "center",
     justifyContent: "center",
   },

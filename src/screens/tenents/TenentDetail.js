@@ -22,10 +22,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppLayout from "../../layout/AppLayout";
 import { PRIMARY_GRADIENT } from "../../helper/color";
 import API from "../../services/api";
-import { getPgId } from "../../helper/pgHelper";
+import { getHostelId, isValidHostelId } from "../../helper/hostelHelper";
 import { safeParse } from "../../helper/safeParse";
 import {
-  getPgLogoBase64,
+  getHostelLogoBase64,
   getLogoHtml,
 } from "../../helper/logoHelper";
 import {
@@ -75,7 +75,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
   const [appFormHtml, setAppFormHtml] = useState("");
   const [appFormPreviewVisible, setAppFormPreviewVisible] = useState(false);
   const [appFormGenerating, setAppFormGenerating] = useState(false);
-  const [pgInfo, setPgInfo] = useState(null);
+  const [hostelInfo, setHostelInfo] = useState(null);
   const [logoHtml, setLogoHtml] = useState("");
   const [walletBalance, setWalletBalance] = useState(0);
   const [expandedSections, setExpandedSections] = useState({
@@ -117,34 +117,41 @@ export default function TenantDetailsScreen({ route, navigation }) {
     }
   };
 
-  const loadPgInfo = async () => {
+  const loadHostelInfo = async () => {
     try {
-      const pgId = await getPgId();
-      const pgs = await AsyncStorage.getItem("pgs");
-      const parsedPgs = safeParse(pgs, []);
-      const currentPg = parsedPgs.find((p) => p._id === pgId) || parsedPgs[0];
+      const rawHostelId = await getHostelId();
+      const hostels = await AsyncStorage.getItem("hostels");
+      const parsedHostels = safeParse(hostels, []);
+      const currentHostel = parsedHostels.find((p) => p._id === rawHostelId) || parsedHostels[0];
+      const validHostelId = isValidHostelId(rawHostelId)
+        ? rawHostelId
+        : currentHostel?._id;
 
       // Owner details provide email and fallback phone
       const ownerRaw = await AsyncStorage.getItem("owner");
       const owner = safeParse(ownerRaw, {});
 
-      const enrichedPg = {
-        ...(currentPg || {}),
-        phone: currentPg?.phone || owner?.phone || "",
+      const enrichedHostel = {
+        ...(currentHostel || {}),
+        phone: currentHostel?.phone || owner?.phone || "",
         email: owner?.email || "",
       };
-      setPgInfo(enrichedPg || null);
-      const logoBase64 = await getPgLogoBase64(pgId);
+      setHostelInfo(enrichedHostel || null);
+      const logoBase64 = await getHostelLogoBase64(validHostelId);
       setLogoHtml(getLogoHtml(logoBase64, 44));
     } catch (e) {
-      console.log("Load PG info error:", e);
+      console.log("Load Hostel info error:", e);
     }
   };
 
   const loadWallet = async () => {
     try {
-      const pgId = await getPgId();
-      const res = await API.get(`/wallet/${pgId}`);
+      const hostelId = await getHostelId();
+      if (!isValidHostelId(hostelId)) {
+        setWalletBalance(0);
+        return;
+      }
+      const res = await API.get(`/wallet/${hostelId}`);
       setWalletBalance(res?.data?.data?.balance || 0);
     } catch (e) {
       console.log("Load wallet error:", e);
@@ -155,7 +162,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
   useFocusEffect(
     useCallback(() => {
       loadTenantDetails();
-      loadPgInfo();
+      loadHostelInfo();
       loadWallet();
     }, [id]),
   );
@@ -249,7 +256,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
         >
-          <ActivityIndicator size="large" color="#1a1a4e" />
+          <ActivityIndicator size="large" color="#0c2461" />
         </View>
       </AppLayout>
     );
@@ -375,7 +382,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
       if (room) {
         payload.roomId = room._id || room.id;
         payload.roomNumber = room.roomNumber || room.room_number;
-        payload.pgId = room.pgId || room.pg_id;
+        payload.hostelId = room.hostelId || room.hostel_id;
       }
       await API.patch(`/tenants/${id}/status`, payload);
       loadTenantDetails();
@@ -421,9 +428,9 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
   const loadAvailableRooms = async () => {
     try {
-      const pgId = await getPgId();
-      if (!pgId) return;
-      const res = await API.get(`/rooms?pgId=${pgId}`);
+      const hostelId = await getHostelId();
+      if (!hostelId) return;
+      const res = await API.get(`/rooms?hostelId=${hostelId}`);
       let allRooms = res?.data?.data || res?.data || [];
       const available = allRooms.filter(
         (r) =>
@@ -452,7 +459,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
       await API.put(`/tenants/${id}`, {
         roomId: selectedNewRoom._id || selectedNewRoom.id,
         roomNumber: selectedNewRoom.roomNumber || selectedNewRoom.room_number,
-        pgId: selectedNewRoom.pgId || selectedNewRoom.pg_id,
+        hostelId: selectedNewRoom.hostelId || selectedNewRoom.hostel_id,
       });
       showAlert("Success", "Room changed successfully");
       setShowRoomModal(false);
@@ -484,7 +491,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
     try {
       const formTenant = getTenantForForm();
       const photos = await fetchApplicationFormPhotos(formTenant);
-      const html = buildApplicationFormHtml(formTenant, photos, pgInfo, logoHtml);
+      const html = buildApplicationFormHtml(formTenant, photos, hostelInfo, logoHtml);
       setAppFormHtml(html);
       setAppFormPreviewVisible(true);
     } catch (e) {
@@ -501,7 +508,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
       setAppFormGenerating(true);
       const formTenant = getTenantForForm();
       const photos = await fetchApplicationFormPhotos(formTenant);
-      const html = buildApplicationFormHtml(formTenant, photos, pgInfo, logoHtml);
+      const html = buildApplicationFormHtml(formTenant, photos, hostelInfo, logoHtml);
       const { uri } = await Print.printToFileAsync({
         html,
         base64: false,
@@ -522,7 +529,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
     if (walletBalance < 1) {
       showAlert(
         "Insufficient WhatsApp Credits",
-        `Your PG wallet has ${walletBalance} credits. Each WhatsApp reminder costs 1 credit. Please contact admin to add credits.`,
+        `Your Hostel wallet has ${walletBalance} credits. Each WhatsApp reminder costs 1 credit. Please contact admin to add credits.`,
       );
       return;
     }
@@ -890,7 +897,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
               style={styles.changeRoomChip}
               onPress={openRoomChange}
             >
-              <Ionicons name="bed-outline" size={14} color="#1a1a4e" />
+              <Ionicons name="bed-outline" size={14} color="#0c2461" />
               <Text style={[styles.changeRoomChipText, F.medium]}>
                 Change Room
               </Text>
@@ -1002,10 +1009,17 @@ export default function TenantDetailsScreen({ route, navigation }) {
 
       {tenantStatus !== "left" && (
         <TouchableOpacity
-          style={styles.primaryBtn}
+          activeOpacity={0.85}
           onPress={() => navigation.navigate("AddPayment", { tenantId: id })}
         >
-          <Text style={[styles.primaryText, F.semibold]}>Add Payment</Text>
+          <LinearGradient
+            colors={PRIMARY_GRADIENT}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.primaryBtn}
+          >
+            <Text style={[styles.primaryText, F.semibold]}>Add Payment</Text>
+          </LinearGradient>
         </TouchableOpacity>
       )}
     </View>
@@ -1035,7 +1049,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#1a1a4e"]}
+            colors={["#0c2461"]}
           />
         }
       >
@@ -1074,7 +1088,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
                   <Ionicons
                     name="notifications-outline"
                     size={18}
-                    color="#1a1a4e"
+                    color="#0c2461"
                   />
                 </TouchableOpacity>
               )}
@@ -1083,14 +1097,14 @@ export default function TenantDetailsScreen({ route, navigation }) {
                 onPress={previewApplicationForm}
                 activeOpacity={0.8}
               >
-                <Ionicons name="download-outline" size={18} color="#1a1a4e" />
+                <Ionicons name="download-outline" size={18} color="#0c2461" />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.iconCircle}
                 onPress={() => setShowMenu(true)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="ellipsis-vertical" size={18} color="#1a1a4e" />
+                <Ionicons name="ellipsis-vertical" size={18} color="#0c2461" />
               </TouchableOpacity>
             </View>
           </View>
@@ -1219,15 +1233,22 @@ export default function TenantDetailsScreen({ route, navigation }) {
                 <Text style={[styles.cancelBtnText, F.semibold]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.saveBtn}
+                activeOpacity={0.85}
                 onPress={handleSave}
                 disabled={saving}
               >
-                {saving ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>
-                )}
+                <LinearGradient
+                  colors={PRIMARY_GRADIENT}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.saveBtn}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={[styles.saveBtnText, F.semibold]}>Save</Text>
+                  )}
+                </LinearGradient>
               </TouchableOpacity>
             </View>
           ) : (
@@ -1395,7 +1416,7 @@ export default function TenantDetailsScreen({ route, navigation }) {
               <TouchableOpacity
                 style={[
                   styles.modalBtn,
-                  { flex: 1, backgroundColor: "#1a1a4e" },
+                  { flex: 1, backgroundColor: "#0c2461" },
                 ]}
                 onPress={activationMode ? confirmActivateWithRoom : changeRoom}
                 disabled={changingRoom}
@@ -1482,7 +1503,7 @@ function ExpandableSection({
       >
         <View style={styles.sectionHeaderLeft}>
           <View style={styles.sectionIconBox}>
-            <Ionicons name={icon} size={18} color="#1a1a4e" />
+            <Ionicons name={icon} size={18} color="#0c2461" />
           </View>
           <Text style={[styles.sectionTitle, F.bold]}>{title}</Text>
         </View>
@@ -1539,7 +1560,7 @@ function ProfileField({
 function InfoRow({ icon, label, value }) {
   return (
     <View style={styles.infoRow}>
-      <Ionicons name={icon} size={18} color="#1a1a4e" />
+      <Ionicons name={icon} size={18} color="#0c2461" />
       <View style={{ marginLeft: 12, flex: 1 }}>
         <Text style={[styles.label, F.medium]}>{label}</Text>
         <Text style={[styles.value, F.semibold]} numberOfLines={2}>
@@ -1617,7 +1638,7 @@ const styles = StyleSheet.create({
   noticeBadge: { backgroundColor: "#f59e0b" },
   vacatedBadge: { backgroundColor: "#ef4444" },
   paidBadge: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0c2461",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -1713,7 +1734,7 @@ const styles = StyleSheet.create({
   },
   changeRoomChipText: {
     fontSize: 12,
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
 
   /* Screen Tabs */
@@ -1732,7 +1753,7 @@ const styles = StyleSheet.create({
     color: "#9CA3AF",
   },
   screenTabTextActive: {
-    color: "#1a1a4e",
+    color: "#0c2461",
   },
   screenTabIndicator: {
     position: "absolute",
@@ -1740,7 +1761,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 2.5,
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     borderRadius: 2,
   },
 
@@ -1916,7 +1937,6 @@ const styles = StyleSheet.create({
 
   /* Buttons */
   primaryBtn: {
-    backgroundColor: "#1a1a4e",
     padding: 14,
     borderRadius: 14,
     alignItems: "center",
@@ -1941,7 +1961,7 @@ const styles = StyleSheet.create({
     borderTopColor: "#F3F4F6",
   },
   editBtn: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     padding: 16,
     borderRadius: 14,
     alignItems: "center",
@@ -1970,7 +1990,6 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     flex: 2,
-    backgroundColor: "#1a1a4e",
     padding: 16,
     borderRadius: 14,
     alignItems: "center",
@@ -2036,7 +2055,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   roomModal: { backgroundColor: "#fff", borderRadius: 16, padding: 20 },
-  modalTitle: { fontSize: 18, color: "#1a1a4e", marginBottom: 16 },
+  modalTitle: { fontSize: 18, color: "#0c2461", marginBottom: 16 },
   roomOption: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -2047,7 +2066,7 @@ const styles = StyleSheet.create({
     borderColor: "#e5e7eb",
     marginBottom: 10,
   },
-  roomOptionSelected: { borderColor: "#1a1a4e", backgroundColor: "#eef2ff" },
+  roomOptionSelected: { borderColor: "#0c2461", backgroundColor: "#eef2ff" },
   modalBtn: { padding: 14, borderRadius: 10 },
 
   modalOverlay: {
@@ -2076,7 +2095,7 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
   downloadBtn: {
-    backgroundColor: "#1a1a4e",
+    backgroundColor: "#0c2461",
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
