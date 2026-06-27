@@ -10,7 +10,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 
 import Header from "./Header";
-import BottomBar from "./BottomTabs";
 import CustomDrawer from "./Drawer";
 
 const { width } = Dimensions.get("window");
@@ -69,10 +68,6 @@ export default function AppLayout({
         <View style={styles.contentContainer}>
           {children}
         </View>
-
-        {!hideBottom && (
-          <BottomBar active={activeTab} onChange={onTabChange} />
-        )}
 
       </LinearGradient>
 

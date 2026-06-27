@@ -56,7 +56,7 @@ const navigateFromNotification = (data) => {
       break;
     case "Dashboard":
     default:
-      navigationRef.navigate("Dashboard");
+      navigationRef.navigate("MainTabs");
       break;
   }
 };

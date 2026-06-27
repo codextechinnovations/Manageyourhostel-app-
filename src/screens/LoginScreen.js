@@ -154,7 +154,7 @@ export default function LoginScreen({ navigation }) {
           if (subscription?.isExpired) {
             navigation.replace("PlanExpired", { subscription });
           } else {
-            navigation.replace("Dashboard");
+            navigation.replace("MainTabs");
           }
         } catch (error) {
           if (error.response?.data?.code === "SUBSCRIPTION_REQUIRED") {
@@ -250,7 +250,7 @@ export default function LoginScreen({ navigation }) {
               {
                 text: "Not Now",
                 style: "cancel",
-                onPress: () => navigation.replace("Dashboard"),
+                onPress: () => navigation.replace("MainTabs"),
               },
               {
                 text: "Enable",
@@ -265,7 +265,7 @@ export default function LoginScreen({ navigation }) {
                       text1: "Fingerprint unlock enabled",
                     });
                   }
-                  navigation.replace("Dashboard");
+                  navigation.replace("MainTabs");
                 },
               },
             ],
@@ -277,7 +277,7 @@ export default function LoginScreen({ navigation }) {
         console.log("Biometric prompt error:", bioErr);
       }
 
-      navigation.replace("Dashboard");
+      navigation.replace("MainTabs");
     } catch (error) {
       if (error?.subscriptionHandled) {
         navigation.replace("PlanExpired", { subscription: error.subscription });
